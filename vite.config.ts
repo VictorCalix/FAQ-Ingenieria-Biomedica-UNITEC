@@ -6,6 +6,7 @@ export default defineConfig({
       input: {
         main: "index.html",
         bitacora: "bitacora.html",
+        investigaciones: "investigaciones.html",
       },
     },
   },
