@@ -7,6 +7,8 @@ Sitio estatico para preguntas frecuentes, repositorio de recursos, bitacora de l
 - `index.html`: FAQ y repositorio.
 - `bitacora.html`: formulario de bitacora y generacion de reportes PDF.
 
+Para mantenimiento y cambios seguros, consulta [MAINTENANCE.md](MAINTENANCE.md).
+
 ## APIs
 
 El Worker en `worker/index.ts` conserva estas rutas:
@@ -14,6 +16,7 @@ El Worker en `worker/index.ts` conserva estas rutas:
 - `POST /api/bitacora`
 - `POST /api/sugerencia`
 - `POST /api/bitacora/reporte`
+- `POST /api/bitacora/revision`
 
 Todas reenvian datos al webhook de Google Apps Script configurado con las variables de entorno descritas en `BITACORA_SYNC.md`.
 
