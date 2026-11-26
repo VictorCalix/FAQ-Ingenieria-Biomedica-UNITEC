@@ -170,14 +170,19 @@ async function submitRevisionRequest(request: Request, env: Env): Promise<Respon
     return jsonResponse({ ok: false, error: "Acción de revisión inválida." }, 400);
   }
 
-  const accessPassword = String(body.password || "");
+  const accessPassword = String(body.password || "").trim();
   const expectedPasswordHash = String(env.BITACORA_REVISION_PASSWORD_HASH || "").trim().toLowerCase();
   if (!expectedPasswordHash) {
     return jsonResponse({ ok: false, error: "BITACORA_REVISION_PASSWORD_HASH no está configurado." }, 500);
   }
 
   const accessPasswordHash = await sha256Hex(accessPassword);
-  if (accessPasswordHash !== expectedPasswordHash) {
+  const acceptedHashes = new Set([
+    accessPasswordHash,
+    await sha256Hex(accessPassword + "\n"),
+    await sha256Hex(accessPassword + "\r\n"),
+  ]);
+  if (!acceptedHashes.has(expectedPasswordHash)) {
     return jsonResponse({ ok: false, error: "Contraseña de revisión inválida." }, 401);
   }
 
