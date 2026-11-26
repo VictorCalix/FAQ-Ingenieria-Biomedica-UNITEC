@@ -579,7 +579,15 @@
     .review-answer dt, .review-answer dd { margin: 0; }
     .review-answer dt { color: var(--muted); }
     .review-answer dd { font-weight: 700; text-align: right; }
-    .review-answer.is-alert { background: #fff1ed; color: #9a321d; }
+    .review-answer.is-alert { background: #ffd9d2; border: 1px solid #df6a58; color: #8f2417; }
+    .review-equipment-history { display: grid; gap: 8px; }
+    .review-history-item { margin: 0; padding: 9px 11px; border-left: 4px solid #df6a58; border-radius: 8px; background: #fff1ed; color: #6f241b; }
+    .review-history-item strong { display: block; margin-bottom: 3px; }
+    .review-history-meta { color: #8f5a51; font-size: 11px; }
+    .review-usage-history .review-history-item { border-left-color: #4d89a8; background: #eef8fc; color: #214d68; }
+    .equipment-hover { position: relative; cursor: help; border-bottom: 1px dotted currentColor; }
+    .equipment-hover::after { content: attr(data-tooltip); position: absolute; z-index: 5; left: 0; bottom: calc(100% + 8px); width: min(300px, 70vw); padding: 9px 11px; border-radius: 9px; background: #193b68; color: #fff; font-size: 11px; font-weight: 400; line-height: 1.45; letter-spacing: 0; opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .15s, transform .15s; white-space: pre-line; }
+    .equipment-hover:hover::after, .equipment-hover:focus-visible::after { opacity: 1; transform: translateY(0); }
     .review-incident { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff1ed; color: #9a321d; font-size: 13px; }
 
     .revision-form {
@@ -695,7 +703,7 @@
           </label>
           <label>
             Número de cuenta | TH
-            <input required name="cuenta" inputmode="numeric" autocomplete="username">
+            <input required name="cuenta" inputmode="numeric" autocomplete="section-biomedica off">
             <small class="field-error" hidden></small>
           </label>
           <label>
@@ -705,7 +713,7 @@
           </label>
           <label>
             Correo institucional
-            <input required name="correo" type="email" autocomplete="email">
+            <input id="correo" required name="correo" type="email" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="section-biomedica email">
             <small class="field-error" hidden></small>
           </label>
         </div>
@@ -774,7 +782,7 @@
           <div class="usage-checks" id="usage-checks"></div>
           <label class="usage-incident-field" id="usage-incident-field">
             Describe el hallazgo o incidente
-            <textarea id="usage-incident" rows="3" placeholder="Ej. La batería estaba descargada al iniciar o se observó una alarma."></textarea>
+            <textarea id="usage-incident" rows="3" placeholder="Ej. Se observó una alarma o una falla durante el uso."></textarea>
           </label>
         </details>
 
@@ -882,6 +890,14 @@
             <div class="summary-field wide" id="review-usage-summary-field" hidden>
               <span>Detalles y preguntas del uso</span>
               <div class="review-usage-details" id="review-usage-details"></div>
+            </div>
+            <div class="summary-field wide" id="review-equipment-incident-history-field" hidden>
+              <span>Historial de incidentes del equipo</span>
+              <div class="review-equipment-history" id="review-equipment-incident-history"></div>
+            </div>
+            <div class="summary-field wide review-usage-history" id="review-equipment-usage-history-field" hidden>
+              <span>Ocasiones en las que se utilizó el equipo</span>
+              <div class="review-equipment-history" id="review-equipment-usage-history"></div>
             </div>
             <div class="summary-field wide">
               <span>Observaciones de reserva</span>
@@ -1067,16 +1083,20 @@ const dateInput = document.querySelector("#log-date");
     const reviewEquipmentNotes = document.querySelector("#review-equipment-notes");
     const reviewUsageSummaryField = document.querySelector("#review-usage-summary-field");
     const reviewUsageDetails = document.querySelector("#review-usage-details");
+    const reviewEquipmentIncidentHistoryField = document.querySelector("#review-equipment-incident-history-field");
+    const reviewEquipmentIncidentHistory = document.querySelector("#review-equipment-incident-history");
+    const reviewEquipmentUsageHistoryField = document.querySelector("#review-equipment-usage-history-field");
+    const reviewEquipmentUsageHistory = document.querySelector("#review-equipment-usage-history");
     const revisionTabs = [...document.querySelectorAll(".revision-tab")];
     const generalObservationForm = document.querySelector("#general-observation-form");
     const generalObservationStatus = document.querySelector("#general-observation-status");
     const isRevisionView = new URLSearchParams(window.location.search).get("page") === "revision" || window.location.hash === "#revision";
-    const revisionPasswordStorageKey = "bitacoraRevisionPassword";
-    const revisionAccessPassword = "Becados&IngReyna";
     let pendingReviews = [];
+    let equipmentIncidentHistory = [];
+    let equipmentUsageHistory = [];
     let selectedReview = null;
     let activeReviewTab = 1;
-    let revisionPassword = sessionStorage.getItem(revisionPasswordStorageKey) || "";
+    let revisionPassword = "";
     const equipmentOptions = buildEquipmentOptions(equipmentData.equipment);
     const equipmentByValue = new Map(equipmentOptions.map(option => [option.value, option.item]));
     const today = new Date();
@@ -1097,17 +1117,6 @@ const dateInput = document.querySelector("#log-date");
       document.title = "Revisión | Ingeniería Biomédica";
       revisionForm.elements.fechaRevision.value = formatLocalDateForDisplay(new Date());
       revisionCount.textContent = "Restringido";
-      if (revisionPassword === revisionAccessPassword) {
-        unlockRevisionView();
-        loadPendingReviews().catch(error => {
-          revisionCount.textContent = "Error";
-          revisionHelper.textContent = error.message;
-          setRevisionStatus(error.message, "error");
-        });
-      } else {
-        revisionPassword = "";
-        sessionStorage.removeItem(revisionPasswordStorageKey);
-      }
     }
 
     const termsModal = document.querySelector("#log-terms");
@@ -1209,7 +1218,6 @@ const dateInput = document.querySelector("#log-date");
 
     function lockRevisionView(message = "Acceso restringido.") {
       revisionPassword = "";
-      sessionStorage.removeItem(revisionPasswordStorageKey);
       revisionAccess.hidden = false;
       revisionProtected.hidden = true;
       revisionCount.textContent = "Restringido";
@@ -1229,22 +1237,16 @@ const dateInput = document.querySelector("#log-date");
       revisionAccessStatus.className = "revision-status";
       submitButton.disabled = true;
 
-      if (revisionPassword !== revisionAccessPassword) {
-        lockRevisionView("Contraseña de revisión inválida.");
+      try {
+        await loadPendingReviews();
+        unlockRevisionView();
+        revisionAccessStatus.textContent = "Acceso autorizado.";
+        revisionAccessStatus.className = "revision-status is-ok";
+      } catch (error) {
+        lockRevisionView(error.message || "Contraseña de revisión inválida.");
+      } finally {
         submitButton.disabled = false;
-        return;
       }
-
-      sessionStorage.setItem(revisionPasswordStorageKey, revisionPassword);
-      unlockRevisionView();
-      revisionAccessStatus.textContent = "Acceso autorizado.";
-      revisionAccessStatus.className = "revision-status is-ok";
-      loadPendingReviews().catch(error => {
-        revisionCount.textContent = "Error";
-        revisionHelper.textContent = error.message;
-        setRevisionStatus(error.message, "error");
-      });
-      submitButton.disabled = false;
     });
 
     function formatLocalDateForDisplay(date) {
@@ -1273,6 +1275,8 @@ const dateInput = document.querySelector("#log-date");
       hideSelectedReview();
 
       const result = await revisionRequest("listarPendientesRevision");
+      equipmentIncidentHistory = result.historialIncidentes || result.historialProblemas || [];
+      equipmentUsageHistory = result.historialUsos || [];
       renderPendingReviews(result.pendientes || []);
     }
 
@@ -1323,7 +1327,7 @@ const dateInput = document.querySelector("#log-date");
           <strong>${escapeHtml(row.nombreResponsable || "Sin nombre")}</strong>
           <span>${escapeHtml(row.revisionLabel || "Revisión pendiente")}</span>
           <span>${escapeHtml(row.fechaReserva || "Sin fecha")} · ${escapeHtml(row.horaInicio || "N/A")} a ${escapeHtml(row.horaFin || "N/A")}</span>
-          <span>${escapeHtml(row.equipo || "Sin equipo registrado")}</span>
+          <span class="equipment-hover" tabindex="0" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(splitReviewEquipment(row.equipo)[0] || ""))}">${escapeHtml(row.equipo || "Sin equipo registrado")}</span>
         `;
         button.addEventListener("click", () => selectPendingReview(row.id));
         revisionList.append(button);
@@ -1359,10 +1363,11 @@ const dateInput = document.querySelector("#log-date");
       document.querySelector("#review-time").textContent = `${selectedReview.horaInicio || "N/A"} a ${selectedReview.horaFin || "N/A"}`;
       document.querySelector("#review-activity").textContent = selectedReview.actividad || "N/A";
       renderReviewList(document.querySelector("#review-supplies"), selectedReview.insumos, "No se registraron insumos.");
-      document.querySelector("#review-equipment").textContent = selectedReview.equipo || "N/A";
+      renderReviewEquipment(selectedReview.equipo);
       renderReviewList(document.querySelector("#review-accessories"), selectedReview.accesorios, "No se registraron accesorios.");
       document.querySelector("#review-reservation-notes").textContent = selectedReview.observacionesReserva || "N/A";
       renderReviewUsageDetails(selectedReview.observacionesUso);
+      renderEquipmentHistories(selectedReview.equipo);
       const firstReviewSummary = document.querySelector("#first-review-summary");
       const firstReviewNotes = [
         selectedReview.primeraRevisionEncargado ? `Encargado: ${selectedReview.primeraRevisionEncargado}` : "",
@@ -1386,6 +1391,10 @@ const dateInput = document.querySelector("#log-date");
       revisionForm.hidden = true;
       reviewUsageSummaryField.hidden = true;
       reviewUsageDetails.innerHTML = "";
+      reviewEquipmentIncidentHistoryField.hidden = true;
+      reviewEquipmentIncidentHistory.innerHTML = "";
+      reviewEquipmentUsageHistoryField.hidden = true;
+      reviewEquipmentUsageHistory.innerHTML = "";
       document.querySelector("#first-review-summary").hidden = true;
       reviewEquipmentNotes.innerHTML = "";
     }
@@ -1395,6 +1404,48 @@ const dateInput = document.querySelector("#log-date");
         .split(/\s*(?:;|\n)\s*/)
         .map(item => item.trim())
         .filter(item => item && item.toUpperCase() !== "N/A");
+    }
+
+    function getEquipmentInventoryTooltip(equipmentName) {
+      const item = equipmentByValue.get(equipmentName);
+      if (!item) return "Información de inventario no disponible";
+      return [
+        `Código FUNDAEMPRESA: ${item.inventory || "No registrado"}`,
+        `Ubicación: ${item.location || "No registrada"}`,
+        `Serie: ${item.serialNumber || "No registrada"}`,
+        `Estado: ${item.status || "No registrado"}`
+      ].join("\n");
+    }
+
+    function renderReviewEquipment(value) {
+      const items = splitReviewEquipment(value);
+      document.querySelector("#review-equipment").innerHTML = items.length
+        ? items.map(item => `<span class="equipment-hover" role="button" tabindex="0" data-equipment-history="${escapeHtml(item)}" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(item))}">${escapeHtml(item)}</span>`).join("<br>")
+        : "N/A";
+      document.querySelectorAll("[data-equipment-history]").forEach(element => {
+        const showHistory = () => renderEquipmentHistories(element.dataset.equipmentHistory);
+        element.addEventListener("click", showHistory);
+        element.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            showHistory();
+          }
+        });
+      });
+    }
+
+    function renderEquipmentHistories(value) {
+      const equipment = splitReviewEquipment(value);
+      const incidents = equipmentIncidentHistory.filter(item => equipment.includes(item.equipment));
+      const usages = equipmentUsageHistory.filter(item => equipment.includes(item.equipment));
+      reviewEquipmentIncidentHistory.innerHTML = incidents.length
+        ? incidents.map(item => `<p class="review-history-item"><strong>${escapeHtml(item.problema)}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")}</span></p>`).join("")
+        : `<p class="review-empty-value">No hay incidentes registrados para este equipo.</p>`;
+      reviewEquipmentUsageHistory.innerHTML = usages.length
+        ? usages.map(item => `<p class="review-history-item"><strong>${escapeHtml(item.actividad || "Uso registrado")}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")} · ${escapeHtml(item.horario || "Horario no registrado")}</span></p>`).join("")
+        : `<p class="review-empty-value">No hay utilizaciones registradas para este equipo.</p>`;
+      reviewEquipmentIncidentHistoryField.hidden = false;
+      reviewEquipmentUsageHistoryField.hidden = false;
     }
 
     function renderReviewList(container, value, emptyMessage) {
@@ -1409,8 +1460,9 @@ const dateInput = document.querySelector("#log-date");
       const answer = String(value || "").toLocaleLowerCase("es");
       if (!answer) return false;
       if (answer.includes("descargada") || answer.includes("ocurrió durante") || answer.includes("ya estaba antes")) return true;
+      if (answer.startsWith("no funcion")) return true;
       if (question.includes("falla") || question.includes("alarma") || question.includes("incidente") || question.includes("daño")) return answer.startsWith("sí") || answer === "si";
-      if (question.includes("funcionó") || question.includes("completos") || question.includes("devolvió") || question.includes("limpio") || question.includes("orden")) return answer === "no";
+      if (question.includes("funcionó") || question.includes("completos") || question.includes("devolvió") || question.includes("limpio") || question.includes("orden")) return answer === "no" || answer.startsWith("no funcion");
       return false;
     }
 
@@ -1942,17 +1994,21 @@ const dateInput = document.querySelector("#log-date");
         const hasTransducer = selectedAccessories.some(item => /^\s*transductor/i.test(item));
         const prefix = `equipo-${equipmentIndex}`;
         const questions = [
-          ["equipo-funciono", "¿El equipo encendió y funcionó correctamente?", ["Sí", "No"], "No"],
+          ["equipo-funciono", "¿Qué ocurrió al intentar usar el equipo?", ["Encendió y funcionó", "No lo encendí", "No funcionó"], ["No funcionó"]],
           ["equipo-alerta", "¿Presentó falla, alarma o mensaje de error?", ["No", "Sí"], "Sí"],
           ["equipo-dano", "¿Notó algún daño físico en el equipo (carcasa, pantalla, perillas o conectores)?", ["No", "Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"], ["Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"]],
-          ["accesorios-completos", "¿Los accesorios estaban completos y en buen estado?", ["Sí", "No", "No aplica"], "No"],
-          ["accesorios-dano", "¿Algún accesorio presentó daño o desgaste (cable pelado, conector flojo, fuga o fisura)?", ["No", "Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso", "No usé accesorios"], ["Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"]],
           ["equipo-devuelto", "¿Devolvió el equipo y sus accesorios completos a su lugar?", ["Sí", "No"], "No"],
           ["equipo-entrega", "¿Lo dejó limpio, apagado y desconectado?", ["Sí", "No"], "No"],
           ["laboratorio-orden", "¿El laboratorio estaba en orden al llegar?", ["Sí", "No"], "No"],
           ["area-limpia", "¿Dejó el área de trabajo limpia y ordenada?", ["Sí", "No"], "No"],
           ["incidente", "¿Ocurrió algún incidente durante el uso?", ["No", "Sí"], "Sí"]
         ];
+        if (selectedAccessories.length) {
+          questions.splice(3, 0,
+            ["accesorios-completos", "¿Los accesorios seleccionados estaban completos y en buen estado?", ["Sí", "No", "No aplica"], "No"],
+            ["accesorios-dano", "¿Algún accesorio seleccionado presentó daño o desgaste (cable pelado, conector flojo, fuga o fisura)?", ["No", "Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso", "No usé accesorios"], ["Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"]]
+          );
+        }
         if (hasBattery) {
           questions.push(["bateria-inicio", "¿Cómo encontró la batería al iniciar?", ["Cargada", "Parcialmente", "Descargada"], "Descargada"]);
           questions.push(["bateria-final", "¿Cómo dejó la batería?", ["Cargada", "Cargada parcialmente", "Descargada"], "Descargada"]);
@@ -1961,12 +2017,19 @@ const dateInput = document.querySelector("#log-date");
         if (hasTransducer) questions.push(["transductor-gel", "¿Limpió el gel del transductor al terminar?", ["Sí", "No"], "No"]);
         if (hasSupplies) questions.push(["insumos-destino", "¿Qué pasó con los sobrantes?", ["Se usó completo", "Devuelto cerrado", "Devuelto abierto", "Desechado", "Quedó en el equipo"], null]);
 
+        const didNotTurnOn = usageAnswers.get(`${equipmentName}::equipo-funciono`) === "No lo encendí";
+        const questionsToRender = didNotTurnOn
+          ? questions.filter(([id]) => !["equipo-alerta", "bateria-inicio", "bateria-final", "agua-deposito", "transductor-gel"].includes(id))
+          : questions;
+
         const block = document.createElement("section");
         block.className = "usage-equipment";
-        block.innerHTML = `<h3>${escapeHtml(equipmentName)}</h3>${questions.map(([id, label, options]) => {
+        block.innerHTML = `<h3>${escapeHtml(equipmentName)}</h3>${questionsToRender.map(([id, label, options]) => {
           const answerKey = `${equipmentName}::${id}`;
           const value = usageAnswers.get(answerKey) || "";
-          return `<div class="usage-question"><label for="usage-${prefix}-${id}">${escapeHtml(label)}</label><select required id="usage-${prefix}-${id}" data-usage-key="${escapeHtml(answerKey)}" data-usage-alert="${escapeHtml(questions.find(question => question[0] === id)?.[3] || "")}"><option value="">Selecciona…</option>${options.map(option => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select></div>`;
+          const question = questions.find(question => question[0] === id);
+          const alertValues = Array.isArray(question?.[3]) ? question[3] : [question?.[3] || ""];
+          return `<div class="usage-question"><label for="usage-${prefix}-${id}">${escapeHtml(label)}</label><select required id="usage-${prefix}-${id}" data-usage-key="${escapeHtml(answerKey)}" data-usage-alert="${escapeHtml(alertValues.join("|"))}"><option value="">Selecciona…</option>${options.map(option => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select></div>`;
         }).join("")}`;
         usageChecks.append(block);
       });
@@ -1974,6 +2037,13 @@ const dateInput = document.querySelector("#log-date");
       usageChecks.querySelectorAll("select[data-usage-key]").forEach(select => {
         select.addEventListener("change", () => {
           usageAnswers.set(select.dataset.usageKey, select.value);
+          if (select.dataset.usageKey.endsWith("::equipo-funciono")) {
+            const equipmentName = select.dataset.usageKey.slice(0, -"::equipo-funciono".length);
+            if (select.value === "No lo encendí") {
+              ["equipo-alerta", "bateria-inicio", "bateria-final", "agua-deposito", "transductor-gel"].forEach(id => usageAnswers.delete(`${equipmentName}::${id}`));
+            }
+            renderUsageChecks(getSelectedEquipment(document.querySelector(".log-select")));
+          }
           updateUsageIncidentVisibility();
         });
       });
@@ -1982,7 +2052,7 @@ const dateInput = document.querySelector("#log-date");
 
     function updateUsageIncidentVisibility() {
       const hasAlert = [...usageChecks.querySelectorAll("select[data-usage-alert]")]
-        .some(select => select.dataset.usageAlert && select.value === select.dataset.usageAlert);
+        .some(select => select.dataset.usageAlert && select.dataset.usageAlert.split("|").includes(select.value));
       usageIncidentField.classList.toggle("is-visible", hasAlert || Boolean(usageIncident.value.trim()));
     }
 
@@ -2013,7 +2083,7 @@ const dateInput = document.querySelector("#log-date");
       }
 
       const hasAlert = [...usageChecks.querySelectorAll("select[data-usage-alert]")]
-        .some(select => select.dataset.usageAlert && select.value === select.dataset.usageAlert);
+        .some(select => select.dataset.usageAlert && select.dataset.usageAlert.split("|").includes(select.value));
       if (hasAlert && !usageIncident.value.trim()) {
         usageDetails.open = true;
         usageIncidentField.classList.add("is-visible");

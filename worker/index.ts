@@ -5,10 +5,8 @@ interface Env {
   SUGERENCIAS_SHEET_NAME?: string;
   BITACORA_WEBHOOK_TOKEN?: string;
   BITACORA_SPREADSHEET_ID?: string;
-  BITACORA_REVISION_PASSWORD?: string;
+  BITACORA_REVISION_PASSWORD_HASH?: string;
 }
-
-const DEFAULT_REVISION_PASSWORD = "Becados&IngReyna";
 
 const worker = {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -173,8 +171,13 @@ async function submitRevisionRequest(request: Request, env: Env): Promise<Respon
   }
 
   const accessPassword = String(body.password || "");
-  const expectedPassword = env.BITACORA_REVISION_PASSWORD || DEFAULT_REVISION_PASSWORD;
-  if (accessPassword !== expectedPassword) {
+  const expectedPasswordHash = String(env.BITACORA_REVISION_PASSWORD_HASH || "").trim().toLowerCase();
+  if (!expectedPasswordHash) {
+    return jsonResponse({ ok: false, error: "BITACORA_REVISION_PASSWORD_HASH no está configurado." }, 500);
+  }
+
+  const accessPasswordHash = await sha256Hex(accessPassword);
+  if (accessPasswordHash !== expectedPasswordHash) {
     return jsonResponse({ ok: false, error: "Contraseña de revisión inválida." }, 401);
   }
 
@@ -187,6 +190,7 @@ async function submitRevisionRequest(request: Request, env: Env): Promise<Respon
     spreadsheetId: env.BITACORA_SPREADSHEET_ID || "",
     submittedAt: new Date().toISOString(),
     token: env.BITACORA_WEBHOOK_TOKEN || "",
+    revisionPasswordHash: accessPasswordHash,
   };
 
   const headers = new Headers({ "content-type": "application/json; charset=utf-8" });
@@ -214,6 +218,11 @@ async function submitRevisionRequest(request: Request, env: Env): Promise<Respon
   }
 
   return jsonResponse(upstreamBody);
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function jsonResponse(data: unknown, status = 200): Response {

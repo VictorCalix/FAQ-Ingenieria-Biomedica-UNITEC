@@ -13,6 +13,16 @@ BITACORA_SHEET_NAME=2026Q4
 SUGERENCIAS_SHEET_NAME=Sugerencias FAQ
 BITACORA_WEBHOOK_TOKEN=BiomedFAQBitacoraDigitalByVictor
 BITACORA_SPREADSHEET_ID=1ol9Gx_nSO20OOPGlqvQpkCgXDlCWa082PN5qaj-hZrM
+BITACORA_REVISION_PASSWORD_HASH=<hash SHA-256 de la contraseña de revisión>
+```
+
+La contraseña de revisión no se guarda en el código ni en el navegador. Configura
+`BITACORA_REVISION_PASSWORD_HASH` como secreto del Worker y guarda el mismo valor
+en las propiedades del script de Google Apps Script con la clave
+`BITACORA_REVISION_PASSWORD_HASH`. Para generarlo localmente:
+
+```bash
+printf '%s' 'TU_CONTRASEÑA' | sha256sum
 ```
 
 Para cambiar la hoja activa cada 11 semanas, cambia solo:

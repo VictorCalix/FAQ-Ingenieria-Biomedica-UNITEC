@@ -1,6 +1,6 @@
 const WEBHOOK_TOKEN = "BiomedFAQBitacoraDigitalByVictor";
 const SPREADSHEET_ID = "1ol9Gx_nSO20OOPGlqvQpkCgXDlCWa082PN5qaj-hZrM";
-const SCRIPT_VERSION = "2026-10-29-review-tabs-reports-q4-v7";
+const SCRIPT_VERSION = "2026-11-25-review-equipment-history-v8";
 const DEFAULT_BITACORA_SHEET_NAME = "2026Q4";
 const DEFAULT_SUGERENCIAS_SHEET_NAME = "Sugerencias FAQ";
 const REPORTS_FOLDER_NAME = "Reportes Bitacora Biomedica";
@@ -149,6 +149,11 @@ function handleReportActionUnsafe(body) {
   const sheet = getOrCreateSheet(spreadsheet, sheetName, BITACORA_HEADERS);
   const action = body.action;
 
+  if (["listarPendientesRevision", "guardarRevision", "guardarObservacionGeneral"].includes(action)
+      && !isValidRevisionPasswordHash(body.revisionPasswordHash)) {
+    return json({ ok: false, result: "error", error: "Contraseña de revisión inválida." });
+  }
+
   if (action === "listarSemanas") {
     return json({
       ok: true,
@@ -185,7 +190,9 @@ function handleReportActionUnsafe(body) {
   if (action === "listarPendientesRevision") {
     return json({
       ok: true,
-      pendientes: obtenerPendientesRevisionDesdeSheet(sheet)
+      pendientes: obtenerPendientesRevisionDesdeSheet(sheet),
+      historialIncidentes: obtenerHistorialProblemasDesdeSheet(sheet),
+      historialUsos: obtenerHistorialUsosDesdeSheet(sheet)
     });
   }
 
@@ -198,6 +205,13 @@ function handleReportActionUnsafe(body) {
   }
 
   return json({ ok: false, error: "Acción de reporte inválida." });
+}
+
+function isValidRevisionPasswordHash(value) {
+  const configuredHash = PropertiesService.getScriptProperties()
+    .getProperty("BITACORA_REVISION_PASSWORD_HASH");
+  return Boolean(configuredHash)
+    && String(value || "").trim().toLowerCase() === String(configuredHash).trim().toLowerCase();
 }
 
 function obtenerSemanasDisponibles() {
@@ -417,6 +431,110 @@ function mapBitacoraRowForRevision(row) {
     primeraRevisionFecha: formatReportValue(row["Primera revisi\u00f3n - Fecha"]),
     primeraRevisionObservaciones: normalizeMultilineValue(row["Primera revisi\u00f3n - Observaciones"])
   };
+}
+
+function obtenerHistorialProblemasDesdeSheet(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getMaxColumns()).getValues()[0].map(String);
+  const values = sheet.getRange(2, 1, lastRow - 1, sheet.getMaxColumns()).getValues();
+  const history = [];
+
+  values
+    .map(row => mapRowByHeaders(headers, row))
+    .filter(row => String(row["Nombre completo"] || "").trim())
+    .forEach(row => {
+      const equipment = normalizeMultilineValue(row["Equipo"])
+        .split(/\n|\|/)
+        .map(value => value.trim())
+        .filter(Boolean);
+      const problems = extractEquipmentProblems(row["Observaciones"]);
+      if (!equipment.length || !problems.length) return;
+
+      equipment.forEach(equipmentName => {
+        problems
+          .filter(problem => !problem.equipment || problem.equipment === equipmentName)
+          .forEach(problem => history.push({
+            equipment: equipmentName,
+            fecha: formatReportValue(row["Fecha"]),
+            responsable: formatReportValue(row["Nombre completo"]),
+            problema: problem.text
+          }));
+      });
+    });
+
+  return history;
+}
+
+function obtenerHistorialUsosDesdeSheet(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getMaxColumns()).getValues()[0].map(String);
+  const values = sheet.getRange(2, 1, lastRow - 1, sheet.getMaxColumns()).getValues();
+  const history = [];
+
+  values
+    .map(row => mapRowByHeaders(headers, row))
+    .filter(row => String(row["Nombre completo"] || "").trim())
+    .forEach(row => {
+      const equipment = normalizeMultilineValue(row["Equipo"])
+        .split(/\n|\|/)
+        .map(value => value.trim())
+        .filter(Boolean);
+      equipment.forEach(equipmentName => history.push({
+        equipment: equipmentName,
+        fecha: formatReportValue(row["Fecha"]),
+        responsable: formatReportValue(row["Nombre completo"]),
+        actividad: formatReportValue(row["Tipo de actividad"]),
+        horario: formatReportTime(row["Hora de inicio"]) + " a " + formatReportTime(row["Hora de fin"])
+      }));
+    });
+
+  return history;
+}
+
+function extractEquipmentProblems(value) {
+  const text = normalizeMultilineValue(value);
+  if (!text) return [];
+  const lines = text.split(/\r?\n/).map(line => line.trimEnd()).filter(Boolean);
+  const problems = [];
+  let equipment = "";
+  let incident = "";
+
+  lines.forEach(line => {
+    if (line.startsWith("Hallazgo o incidente:")) {
+      incident = line.slice("Hallazgo o incidente:".length).trim();
+      return;
+    }
+    const answer = line.match(/^\s{2}(.+?):\s*(.*)$/);
+    if (answer) {
+      if (isProblemAnswer(answer[1], answer[2])) {
+        problems.push({ equipment, text: answer[1] + ": " + answer[2] });
+      }
+      return;
+    }
+    equipment = line.replace(/:\s*$/, "").trim();
+  });
+
+  if (incident) problems.push({ equipment: "", text: "Hallazgo o incidente: " + incident });
+  return problems;
+}
+
+function isProblemAnswer(label, value) {
+  const question = String(label || "").toLocaleLowerCase("es");
+  const answer = String(value || "").toLocaleLowerCase("es");
+  if (!answer) return false;
+  if (answer.includes("descargada") || answer.includes("ocurrió durante") || answer.includes("ya estaba antes")) return true;
+  if (answer.startsWith("no funcion")) return true;
+  if (question.includes("falla") || question.includes("alarma") || question.includes("incidente") || question.includes("daño")) {
+    return answer.startsWith("sí") || answer.startsWith("si");
+  }
+  if (question.includes("funcionó") || question.includes("completos") || question.includes("devolvió") || question.includes("limpio") || question.includes("orden")) {
+    return answer === "no" || answer.startsWith("no funcion");
+  }
+  return false;
 }
 
 function extractAdditionalObservations(value) {
