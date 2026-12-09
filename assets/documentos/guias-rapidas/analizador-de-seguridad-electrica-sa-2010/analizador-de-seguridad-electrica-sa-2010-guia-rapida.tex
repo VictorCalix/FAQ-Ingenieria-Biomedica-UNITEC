@@ -1,0 +1,498 @@
+% =====================================================================
+%  GUÍA RÁPIDA - ANALIZADOR DE SEGURIDAD ELÉCTRICA BC BIOMEDICAL SA-2010
+%  Lo que el laboratorio no haya confirmado se escribe como PENDIENTE.
+%  Las imágenes que no existan se muestran como "Imagen pendiente".
+%  Compilar DOS VECES para que el índice muestre los números de página.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{multicol}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{fontawesome5}
+\usepackage{pifont}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+% Las tablas de accesorios y recomendaciones usan bordes completos intencionalmente.
+% chktex-file 44
+
+% ---------------------------------------------------------------------
+%  COLORES
+% ---------------------------------------------------------------------
+\definecolor{darkblue}{RGB}{18,52,110}
+\definecolor{lightblue}{RGB}{235,244,251}
+\definecolor{lightgreen}{RGB}{226,240,217}
+\definecolor{lightred}{RGB}{252,228,228}
+\definecolor{darkgreen}{RGB}{31,122,31}
+\definecolor{darkred}{RGB}{192,0,0}
+\definecolor{placeholderline}{RGB}{184,205,211}
+\definecolor{placeholderfill}{RGB}{248,250,249}
+
+% ---------------------------------------------------------------------
+%  ESTRUCTURA
+% ---------------------------------------------------------------------
+% Banda azul de título de sección
+\newcommand{\seccionbanda}[1]{%
+  \vspace{0.6em}
+  \noindent\colorbox{darkblue}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+    \centering\color{white}\bfseries #1}}\par\vspace{0.6em}
+}
+
+% Fila de dos columnas: texto (55%) + imagen (40%)
+\newcommand{\filacolumnas}[2]{%
+  \noindent\begin{tabular}{@{}p{0.55\linewidth}@{\hspace{0.05\linewidth}}>{\centering\arraybackslash}p{0.40\linewidth}@{}}
+    #1 & #2
+  \end{tabular}\par\vspace{0.8em}
+}
+
+% Campo corto (usar dentro de \begin{datos} ... \end{datos})
+\newcommand{\campo}[2]{%
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr4.4cm-2\fboxsep\relax}{\strut #2}}\\[0.6em]
+}
+\newenvironment{datos}{%
+  \begin{tabular}{@{}p{4cm}p{0.4cm}p{4.4cm}@{}}%
+}{%
+  \end{tabular}%
+}
+
+% Campo de texto largo a todo el ancho (Función, Principio de operación)
+\newcommand{\campoancho}[2]{%
+  \noindent\begin{tabularx}{\linewidth}{@{}p{4cm}p{0.4cm}X@{}}
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\strut #2\strut}}
+  \end{tabularx}\par\vspace{0.6em}
+}
+
+% Caja azul claro a todo el ancho
+\newcommand{\cajaazul}[1]{%
+  \noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{#1}}\par
+}
+
+% Lista con casillas de verificación
+\newenvironment{checklist}{%
+  \begin{itemize}[label=$\square$, itemsep=4pt]%
+}{%
+  \end{itemize}%
+}
+
+% ---------------------------------------------------------------------
+%  IMÁGENES (con respaldo si el archivo no existe)
+% ---------------------------------------------------------------------
+\newcommand{\marcoimg}[1]{%
+  \fcolorbox{white}{white}{#1}%
+}
+\newcommand{\imagenfaltante}[2]{%
+  \fcolorbox{placeholderline}{placeholderfill}{%
+    \parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\scriptsize\color{placeholderline}Imagen pendiente}%
+  }%
+}
+\newcommand{\imagensegura}[3]{%
+  \IfFileExists{#3}{%
+    \includegraphics[width=#1,height=#2,keepaspectratio]{#3}%
+  }{%
+    \imagenfaltante{#1}{#2}%
+  }%
+}
+\newcommand{\equipoimg}[1]{\imagensegura{4cm}{3cm}{#1}}
+\newcommand{\partesimg}[1]{\imagensegura{7cm}{5cm}{#1}}
+\newcommand{\accesorioimg}[1]{\imagensegura{3cm}{2cm}{#1}}
+
+% Fila de la tabla de accesorios: \accesorio{Nombre}{archivo.png}
+\newcommand{\accesorio}[2]{%
+  #1 &
+  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{#2}}}
+  \\ \hline
+}
+
+% ---------------------------------------------------------------------
+%  RECOMENDACIONES
+% ---------------------------------------------------------------------
+\newcommand{\ok}{\textcolor{darkgreen}{\ding{51}}}
+\newcommand{\bad}{\textcolor{darkred}{\ding{55}}}
+% Fila de la tabla: \recomendacion{texto CORRECTO}{texto EVITAR}
+\newcommand{\recomendacion}[2]{%
+  \ok\ #1 & \bad\ #2 \\ \hline
+}
+
+% Tecla del panel con aspecto de botón
+\newcommand{\tecla}[1]{\fcolorbox{darkblue}{white}{\scriptsize\bfseries #1}}
+% Fila de grupo en la tabla de modos
+\newcommand{\grupomodo}[1]{\rowcolor{lightblue}\multicolumn{3}{@{\hspace{4pt}}l@{\hspace{4pt}}}{\textbf{\textcolor{darkblue}{#1}}} \\}
+% Luces de la toma: encendida (roja/verde) o apagada
+\newcommand{\lucroja}{\textcolor{darkred}{\large\ding{108}}}
+\newcommand{\lucverde}{\textcolor{darkgreen}{\large\ding{108}}}
+\newcommand{\lucapagada}{\textcolor{gray}{\large$\bigcirc$}}
+
+% Bloque de advertencia con ícono
+\newcommand{\advertencia}[1]{%
+  \vspace{1.5em}
+  \noindent
+  \begin{minipage}[c]{0.08\linewidth}
+    \centering\textcolor{red}{\Huge\faExclamationTriangle}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[c]{0.90\linewidth}
+    \textbf{\textcolor{red}{#1}}
+  \end{minipage}\par
+}
+
+% =====================================================================
+\begin{document}
+
+\begin{center}
+  {\color{darkblue}\Huge\bfseries Guía Rápida\par}
+  \vspace{0.8em}
+\end{center}
+
+% ---------- ÍNDICE ----------
+% Cada línea enlaza a una etiqueta \label{...} puesta antes de su banda.
+% Los accesos directos van con sangría y en cursiva.
+\cajaazul{%
+\small
+\noindent\textbf{Índice} \textit{(haga clic en una sección para ir a ella)}\\[0.3em]
+\begin{minipage}[t]{0.48\linewidth}
+\noindent{\hyperref[sec:datos]{Datos generales}}\dotfill\pageref{sec:datos}\\
+\noindent{\hyperref[sec:i10]{I-10 Biomed data}}\dotfill\pageref{sec:i10}\\
+\noindent{\hyperref[sec:descripcion]{Descripción del equipo}}\dotfill\pageref{sec:descripcion}\\
+\noindent{\hyperref[sec:partes]{Partes del equipo}}\dotfill\pageref{sec:partes}\\
+\noindent{\hyperref[sec:teclas]{Teclas}}\dotfill\pageref{sec:teclas}\\
+\noindent{\hyperref[sec:accesorios]{Accesorios}}\dotfill\pageref{sec:accesorios}\\
+\noindent{\hyperref[sec:recomendaciones]{Recomendaciones de uso y buenas prácticas}}\dotfill\pageref{sec:recomendaciones}\\
+\noindent{\hyperref[sec:verificacion]{Verificación de elementos}}\dotfill\pageref{sec:verificacion}\\
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\noindent{\hyperref[sec:montaje]{Montaje}}\dotfill\pageref{sec:montaje}\\
+\noindent{\hyperref[sec:configuracion]{Encendido, configuración y apagado}}\dotfill\pageref{sec:configuracion}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:modos]{Modos de medición}}\dotfill\pageref{sub:modos}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:fabrica]{Restablecer configuración de fábrica}}\dotfill\pageref{sub:fabrica}\\
+\noindent{\hyperref[sec:desmontaje]{Desmontaje}}\dotfill\pageref{sec:desmontaje}\\
+\noindent{\hyperref[sec:observaciones]{Observaciones en inventario}}\dotfill\pageref{sec:observaciones}\\
+\noindent{\hyperref[sec:manual]{Manual digital}}\dotfill\pageref{sec:manual}\\
+\end{minipage}
+}
+\vspace{0.6em}
+
+% ---------- DATOS GENERALES ----------
+\phantomsection\label{sec:datos}
+\seccionbanda{DATOS GENERALES}
+\filacolumnas{
+  \begin{datos}
+  \campo{Nombre del equipo}{Analizador de seguridad eléctrica}
+  \campo{Marca}{BC Biomedical}
+  \campo{Modelo}{SA-2010}
+  \end{datos}
+}{
+  \marcoimg{\parbox{4cm}{\centering\equipoimg{imagen_equipo.png}}}
+}
+
+% ---------- I-10 BIOMED DATA ----------
+\phantomsection\label{sec:i10}
+\seccionbanda{I-10 BIOMED DATA}
+\filacolumnas{
+  \begin{datos}
+  \campo{Número asociado}{PENDIENTE}
+  \campo{Ubicación del equipo}{PENDIENTE}
+  \campo{Ubicación de accesorios}{PENDIENTE}
+  \end{datos}
+}{
+  \phantom{x}
+}
+
+% ---------- DESCRIPCIÓN DEL EQUIPO ----------
+\phantomsection\label{sec:descripcion}
+\seccionbanda{DESCRIPCIÓN DEL EQUIPO}
+\campoancho{Función}{Comprueba que un equipo médico sea seguro eléctricamente: mide el voltaje de la toma, cuánta corriente consume el equipo, si su conexión a tierra es buena y si deja escapar corriente que podría llegar a una persona.}
+\campoancho{Principio de operación}{Analizador basado en microprocesador con medición de valor eficaz verdadero (true RMS). Mediante relés internos alimenta al equipo bajo prueba (DUT) en condición normal o de falla simple (fase, neutro o tierra abiertos; polaridad invertida). Las corrientes de fuga se miden sobre una carga de 1000 $\Omega$ con compensación en frecuencia AAMI ES1-1993 o IEC 601; la resistencia de tierra, con una fuente de 10 mA. La prueba de aislamiento (MAP) aplica 110\,\% de la tensión de red limitada por 121 k$\Omega$.}
+
+\newpage
+% ---------- PARTES DEL EQUIPO ----------
+\phantomsection\label{sec:partes}
+\seccionbanda{PARTES DEL EQUIPO}
+
+\begin{center}
+\marcoimg{\parbox{7cm}{\centering\partesimg{imagen_partes.png}}}\\[0.3em]
+\textit{Vista frontal - Analizador de seguridad eléctrica - BC Biomedical - SA-2010}
+\end{center}
+
+\vspace{0.8em}
+\begin{multicols}{2}
+\begin{enumerate}[label=\arabic*.,itemsep=2pt]
+\item {Entradas universales para cables de paciente (1 a 10)}
+\item {Pantalla LCD}
+\item {Indicadores de unidad (VOLTS, AMPS, $\mu$AMPS, OHMS)}
+\item {Indicadores de la toma de pared (REV / OK)}
+\item {Puntos de autoprueba (100 $\mu$A y 1,0 $\Omega$)}
+\item {Conector de chasis (CHASSIS)}
+\item {Fusible de tierra (FUSE)}
+\item {Conector externo (EXTERNAL)}
+\item {Selección de cables de paciente}
+\item {Tecla ISO TEST e indicador HIGH VOLTAGE}
+\item {Tecla LOAD (AAMI / IEC)}
+\item {Teclas e indicadores de modo de medición}
+\item {Teclas de control del receptáculo}
+\item {Receptáculo NEMA 5-20R para el DUT}
+\item {Puerto de comunicación}
+\end{enumerate}
+\end{multicols}
+
+\vspace{0.4em}
+% Una aclaración por línea. Explicar por qué no se usa cada conector.
+\footnotesize{Numeración según la figura de distribución del manual (p. 4). \\
+El cable de alimentación viene conectado internamente al analizador. \\
+El conector externo (8) no se usa en el laboratorio, ya que no se cuenta con el cable externo rojo. \\
+Puerto de comunicación (15): PENDIENTE confirmar si se usa.}
+\normalsize
+
+% ---------- TECLAS ----------
+\vspace{0.8em}
+\filbreak
+\phantomsection\label{sec:teclas}
+\seccionbanda{TECLAS}
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item {\textbf{$\blacktriangle$ / $\blacktriangledown$:} suben o bajan por los modos de medición.}
+\item {\textbf{Flechas curvas (PATIENT LEADS):} recorren los cables de paciente: ninguno, 1 a 10, todos.}
+\item {\textbf{ISO TEST:} aplica alta tensión a los cables solo mientras se mantiene presionada (modo LEAD ISOLATION).}
+\item {\textbf{LOAD:} cambia la carga de medición entre AAMI e IEC.}
+\item {\textbf{HOT:} abre o cierra la fase del receptáculo.}
+\item {\textbf{NEUTRAL:} abre o cierra el neutro del receptáculo.}
+\item {\textbf{GROUND:} abre o cierra la tierra del receptáculo.}
+\item {\textbf{POLARITY:} cambia la polaridad (FWD / REV); corta la energía unos segundos antes de cambiar.}
+\end{itemize}
+}
+\vspace{0.3em}
+\footnotesize{Al presionar una tecla válida se oye un clic; si la tecla no es válida en ese momento, suena un tono de error de pitidos rápidos (manual, p. 3).}
+\normalsize
+
+\filbreak
+% ---------- ACCESORIOS ----------
+\phantomsection\label{sec:accesorios}
+\seccionbanda{ACCESORIOS}
+\renewcommand{\arraystretch}{1.8}
+\begin{longtable}{|p{7.5cm}|>{\centering\arraybackslash}p{5cm}|}
+\hline
+\accesorio{Cable de prueba de chasis, negro}{Cable de prueba de chasis, negro (BC20-20110).png}
+\accesorio{Maletín de transporte}{Maletín de transporte.png}
+\end{longtable}
+\renewcommand{\arraystretch}{1}
+
+\vspace{0.5em}
+\footnotesize{*Imágenes con fines ilustrativos, procure utilizar los accesorios correspondientemente etiquetados para el equipo.}\\
+\footnotesize{El equipo también permite mediciones externas punto a punto (modo EXTERNAL), pero requieren el cable externo rojo, con el que no cuenta el laboratorio.}
+\normalsize
+
+\newpage
+% ---------- RECOMENDACIONES DE USO Y BUENAS PRÁCTICAS ----------
+\phantomsection\label{sec:recomendaciones}
+\seccionbanda{RECOMENDACIONES DE USO Y BUENAS PRÁCTICAS}
+\cajaazul{%
+\textbf{El analizador es solo para pruebas: nunca debe haber un paciente conectado al equipo bajo prueba.} Es para pruebas cortas; no deje el DUT conectado más tiempo del necesario. Si el equipo estuvo fuera de las condiciones de operación (15 a 40 °C), déjelo aclimatar 30 min antes de usarlo.
+}
+\vspace{0.8em}
+
+\noindent\textbf{¿Qué indican las luces de la toma (REV roja y dos verdes OK)?}\\[0.3em]
+\cajaazul{%
+\vspace{0.3em}
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}>{\centering\arraybackslash}p{1.6cm}>{\centering\arraybackslash}p{1.6cm}>{\centering\arraybackslash}p{1.6cm}l@{}}
+\textbf{REV}$^{*}$ & \textbf{OK 1}$^{*}$ & \textbf{OK 2}$^{*}$ & \textbf{Estado de la toma de pared} \\
+\textbf{(roja)} & \textbf{(verde)} & \textbf{(verde)} & \\[0.2em]
+\lucapagada & \lucverde & \lucverde & \textbf{Correcta: puede continuar} \\
+\lucroja & \lucverde & \lucapagada & Polaridad invertida \\
+\lucapagada & \lucverde & \lucapagada & Tierra abierta \\
+\lucapagada & \lucapagada & \lucapagada & Fase abierta \\
+\lucroja & \lucapagada & \lucverde & Neutro abierto, o fase y tierra invertidas \\
+\end{tabular}
+\renewcommand{\arraystretch}{1}
+
+\vspace{0.3em}
+\noindent\rule{4cm}{0.4pt}\\[-0.1em]
+\footnotesize{\textit{$^{*}$}\lucverde\ \lucroja\ \textit{= encendida} \quad \lucapagada\ \textit{= apagada. OK 1 es la luz verde de arriba y OK 2 la de abajo.}}\normalsize
+}}
+\vspace{0.4em}
+\begin{enumerate}[itemsep=3pt]
+\item {\textbf{Si las luces no coinciden con la fila ``Correcta'', no conecte equipos ni haga pruebas.}}
+\item {\textbf{Desconecte el analizador, reporte y use otra toma que sea correcta.}}
+\end{enumerate}
+\footnotesize{Válido solo para tomas de 120 V. No detecta neutro y tierra invertidos entre sí.}
+}
+\vspace{0.8em}
+
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Conectar a una toma con tierra, de grado hospitalario si hay.}{Usar extensiones o adaptadores sin tierra.}
+\recomendacion{Conectar y desconectar el DUT con HOT abierto.}{Conectar el DUT con HOT cerrado.}
+\recomendacion{Respetar la capacidad: 15 A por 30 min o 20 A por 5 min.}{Dejar el DUT conectado por largo tiempo.}
+\recomendacion{Con el equipo desconectado, limpiar solo la carcasa y el panel frontal con un paño sin pelusa; de ser necesario, humedézcalo ligeramente y luego seque con un paño seco antes de almacenar el equipo.}{Pasar el paño húmedo por los bornes, conectores, entradas de cables o el receptáculo y almacenar sin haber secado el equipo previamente.}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+\filbreak
+% ---------- VERIFICACIÓN DE ELEMENTOS ----------
+\phantomsection\label{sec:verificacion}
+\seccionbanda{VERIFICACIÓN DE ELEMENTOS}
+\cajaazul{%
+\begin{checklist}
+\item {Carcasa, panel frontal y pantalla sin golpes, grietas ni signos de líquido.}
+\item {Receptáculo, conector CHASSIS y entradas de cables de paciente sin daños ni partes sueltas.}
+\item {Cable de alimentación sin golpes ni desgaste.}
+\item {Cable de chasis completo y sin daños.}
+\item {Fusible de tierra en su lugar.}
+\item {Autoprueba: cable de chasis en el punto de 1,0 $\Omega$, modo EARTH RESISTANCE; la lectura debe ser cercana a 1,00 $\Omega$.}
+\end{checklist}
+}
+
+% ---------- MONTAJE ----------
+\phantomsection\label{sec:montaje}
+\seccionbanda{MONTAJE}
+\noindent\textit{Nota: el analizador se conecta a una toma con tierra, de grado hospitalario si hay; al conectarlo, enciende.}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Conecte el cable del analizador a la toma de pared. Si no se dispara la protección ni se produce chispa, es seguro continuar.}
+\item {Verifique que las luces coincidan con la fila ``Correcta'' de \textit{¿Qué indican las luces de la toma (REV roja y dos verdes OK)?}}
+\item {Confirme HOT abierto. Si el cable del DUT no es fijo, conecte el cable de alimentación del DUT primero al receptáculo del analizador y después el otro extremo al DUT.}
+\item {Conecte el cable de chasis al conector CHASSIS y su otro extremo a un punto de tierra sólido del DUT, como su terminal equipotencial (pin de tierra) si lo tiene.}
+\item {Conecte las derivaciones de ECG del monitor a los bornes correspondientes según el color AHA/IEC.}
+\item {Cierre HOT y encienda el DUT.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+
+% ---------- ENCENDIDO, CONFIGURACIÓN Y APAGADO ----------
+\phantomsection\label{sec:configuracion}
+\seccionbanda{ENCENDIDO, CONFIGURACIÓN Y APAGADO}
+\noindent\textbf{Encendido y apagado}\\[0.3em]
+\cajaazul{%
+\begin{itemize}[itemsep=3pt]
+\item {\textbf{Encender:} no tiene botón; enciende al conectar su cable a la toma de pared.}
+\item {\textbf{Apagar:} desconectar el cable de la toma de pared.}
+\end{itemize}
+}
+\vspace{0.8em}
+
+\noindent\textbf{Configuración del analizador (teclas del panel)}\\[0.3em]
+\cajaazul{%
+\begin{itemize}[itemsep=3pt]
+\item {Las configuraciones se hacen con las teclas del panel y se ven en sus luces indicadoras.
+  \begin{itemize}[label=--, itemsep=1pt]
+  \item {\textbf{Modo de medición} (\tecla{$\blacktriangle$} \tecla{$\blacktriangledown$}): qué se mide (voltaje, corriente, resistencia o fuga). Ver \textit{Modos de medición}.}
+  \item {\textbf{Carga} (\tecla{LOAD}): norma con la que se miden las fugas, AAMI o IEC. Seleccione la norma bajo la cual esté trabajando.}
+  \item {\textbf{Receptáculo} (\tecla{HOT} \tecla{NEUTRAL} \tecla{GROUND} \tecla{POLARITY}): abre o invierte las conexiones del DUT para simular fallas de alimentación y medir la fuga en esas condiciones.}
+  \item {\textbf{Cables de paciente} (flechas curvas): solo si usa cables de paciente; elige qué cable se mide: ninguno, uno de 1 a 10, o todos juntos.}
+  \end{itemize}}
+\end{itemize}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:modos}
+\noindent\textbf{Modos de medición}\\[0.3em]
+\cajaazul{%
+\begin{itemize}[itemsep=3pt]
+\item {El analizador permite hacer las pruebas básicas en casi cualquier orden.}
+\item {Los procedimientos y los límites de medición los da el manual de servicio del fabricante del DUT.}
+\item {Los modos se eligen con \tecla{$\blacktriangle$} \tecla{$\blacktriangledown$}.}
+\end{itemize}
+}
+\vspace{0.6em}
+\newpage
+\small
+\renewcommand{\arraystretch}{1.3}
+\arrayrulecolor{placeholderline}
+\begin{longtable}{@{\hspace{4pt}}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{6.85cm}@{\hspace{4pt}}}
+\rowcolor{darkblue}\textcolor{white}{\textbf{Modo}} & \textcolor{white}{\textbf{Para qué sirve}} & \textcolor{white}{\textbf{Cómo usarlo}} \\
+\endhead
+\grupomodo{Mediciones básicas}
+\textbf{MAINS VOLTAGE}\newline{\footnotesize Voltaje de red (manual, p.~9)} & Muestra el voltaje de la toma de pared. Puede bajar un poco al encender el DUT. & Verifique que el voltaje esté dentro de las especificaciones del DUT. \\ \hline
+\textbf{DEVICE CURRENT}\newline{\footnotesize Corriente del equipo (manual, p.~10)} & Muestra la corriente que consume el DUT. & Deje \tecla{HOT}, \tecla{NEUTRAL} y \tecla{GROUND} cerrados y \tecla{POLARITY} en FWD. Respete la capacidad de corriente y el tiempo permitidos (manual, p.~18). \\ \hline
+\textbf{EARTH RESISTANCE}\newline{\footnotesize Resistencia de tierra (manual, p.~10)} & Muestra la resistencia de la conexión a tierra del DUT, incluido su cable de alimentación.\newline\textit{Nota: no aplica a equipos que no usan un cable con tierra.} & Conecte el cable de chasis al conector CHASSIS y el otro extremo a un punto de tierra sólido del DUT. Fuera de rango, la pantalla muestra \texttt{1\_\_\_}. \\
+\grupomodo{Fugas del equipo}
+\textbf{EARTH/GROUND}\newline{\footnotesize Fuga a tierra (manual, p.~10)} & Muestra la corriente de fuga que circula por el cable de tierra del DUT.\newline\textit{Nota: no aplica a equipos que no usan un cable con tierra.} & Al seleccionar este modo, el analizador abre la tierra automáticamente. Elija la norma con \tecla{LOAD}. \\ \hline
+\textbf{ENCLOSURE}\newline{\footnotesize Fuga de carcasa (manual, p.~10)} & Muestra la corriente de fuga entre la carcasa del DUT y tierra. & Conecte el cable de chasis al conector CHASSIS y el otro extremo a un punto de tierra sólido del DUT. Elija la norma con \tecla{LOAD}.\newline\textit{Nota: si la carcasa no es conductora, use una lámina conductora de 200 cm\textsuperscript{2} en contacto con la carcasa y conectada al cable de chasis.} \\
+\grupomodo{Fugas de cables de paciente (solo si el DUT tiene cables de paciente)}
+\textbf{LEAD TO EARTH}\newline{\footnotesize Fuga de cable de paciente a tierra (manual, p.~11)} & Muestra la corriente de fuga que pasaría por los cables de paciente si el paciente tocara tierra. & Conecte los cables de paciente a las entradas de la parte superior. Con las teclas de flecha, mida cada cable por separado y luego todos juntos. Elija la norma con \tecla{LOAD}. \\ \hline
+\textbf{LEAD TO LEAD}\newline{\footnotesize Fuga entre cables de paciente (manual, p.~11)} & Muestra la corriente de fuga entre un cable de paciente y los demás. & Conecte los cables de paciente a las entradas de la parte superior. Con las teclas de flecha, mida cada cable por separado. Elija la norma con \tecla{LOAD}. \\ \hline
+\textbf{LEAD ISOLATION}\newline{\footnotesize Aislamiento de cables de paciente (manual, pp.~11--12)} & Muestra la corriente de fuga que pasaría por los cables de paciente si el paciente tocara el voltaje de red. & Conecte los cables de paciente a las entradas de la parte superior. Con las teclas de flecha, seleccione cada cable y luego todos; en cada caso, mantenga presionada \tecla{ISO TEST} mientras lee la medición. Elija la norma con \tecla{LOAD}. \\
+\grupomodo{No disponible en el laboratorio}
+\textcolor{gray}{\textbf{EXTERNAL}}\newline{\footnotesize\textcolor{gray}{Mediciones punto a punto}} & \textcolor{gray}{Mediciones entre dos puntos cualesquiera.} & \textcolor{gray}{No se cuenta con los accesorios necesarios para este análisis.} \\
+\end{longtable}
+\vspace{-1em}
+\arrayrulecolor{black}
+\renewcommand{\arraystretch}{1}
+\normalsize
+
+\advertencia{IMPORTANTE: Al presionar ISO TEST, el analizador aplica 110\,\% de la tensión de red a los cables. No toque los cables, las conexiones ni el DUT mientras la mantiene presionada.}
+
+\vspace{0.8em}
+
+\filbreak
+% ---------- DESMONTAJE ----------
+\phantomsection\label{sec:desmontaje}
+\seccionbanda{DESMONTAJE}
+\cajaazul{%
+\begin{checklist}
+\item {Apague el DUT y abra HOT.}
+\item {Retire el cable de chasis presionando el pin de liberación de su conector.}
+\item {Si usó cables de paciente, retírelos de las entradas del analizador.}
+\item {Desconecte el DUT del receptáculo.}
+\item {Desconecte el cable del analizador del tomacorriente de pared.}
+\item {Al retirar cualquier cable, sujételo siempre por la parte rígida del conector; nunca tire del cable.}
+\item {Si enrolla los cables para guardarlos, hágalo respetando la forma que el cable ya tiene, sin forzarlo ni doblarlo.}
+\item {Limpie el equipo con un paño seco; si se requiere, use un paño ligeramente humedecido con alcohol y deje el equipo completamente seco antes de guardarlo junto con sus accesorios.}
+\item {Guarde el analizador y el DUT según su guía rápida correspondiente, con sus cables, en el lugar que corresponde a cada uno.}
+\item {Registre su uso, cualquier daño o pieza faltante en Observaciones en inventario.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:fabrica}
+\noindent\textbf{Restablecer la configuración de fábrica}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Desconecte el cable del analizador de la toma de pared.}
+\item {Vuelva a conectarlo. Cada vez que se conecta arranca con HOT abierto, NEUTRAL y GROUND cerrados y polaridad FWD.}
+\end{enumerate}
+}
+\filbreak
+% ---------- OBSERVACIONES EN INVENTARIO ----------
+\phantomsection\label{sec:observaciones}
+\seccionbanda{OBSERVACIONES EN INVENTARIO}
+\cajaazul{%
+\begin{itemize}[itemsep=4pt]
+\item {PENDIENTE}
+\end{itemize}
+}
+
+% ---------- MANUAL DIGITAL ----------
+\phantomsection\label{sec:manual}
+\seccionbanda{MANUAL DIGITAL}
+\cajaazul{%
+\vspace{0.5em}
+Recursos y videos de entrenamiento: \href{https://www.youtube.com/watch?v=CemtEyenR8Y&list=PLouIZ3l-3_7fS2yKSrSu_dlB4tJVvbtZT&index=3}{Video 1 de uso del analizador BC Biomedical SA-2010 (YouTube)}, \href{https://www.youtube.com/watch?v=lYEUGyKmyuU&list=PLouIZ3l-3_7fS2yKSrSu_dlB4tJVvbtZT&index=5}{Video 2 de uso del analizador BC Biomedical SA-2010 (YouTube)} \\
+
+Manual de operación: \href{PENDIENTE}{Manual de usuario BC Biomedical SA-2010 (PENDIENTE: enlace)} \\
+\vspace{0.5em}
+}
+
+\end{document}

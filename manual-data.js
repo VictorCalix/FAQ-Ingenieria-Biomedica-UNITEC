@@ -91,6 +91,12 @@ const manualData = [
     "file": "assets/documentos/manuales/Analizador%20de%20Rayos%20X/RaySafe%20X2.pdf"
   },
   {
+    "title": "Guia rapida - Analizador de Seguridad Eléctrica - SA-2010",
+    "team": "Analizador de Seguridad Eléctrica - SA-2010",
+    "type": "Guia rapida",
+    "file": "assets/documentos/guias-rapidas/analizador-de-seguridad-electrica-sa-2010/analizador-de-seguridad-electrica-sa-2010-guia-rapida.pdf"
+  },
+  {
     "title": "SA-2010 Series User Manual",
     "team": "Analizador de Seguridad Eléctrica - SA-2010",
     "type": "Manual",
@@ -283,10 +289,22 @@ const manualData = [
     "file": "assets/documentos/manuales/Analizador%20de%20ultrasonido/Model_054GS_UG.pdf"
   },
   {
+    "title": "Guia rapida - Simulador de NIBP - NIBP-1010",
+    "team": "Simulador de NIBP - NIBP-1010",
+    "type": "Guia rapida",
+    "file": "assets/documentos/guias-rapidas/simulador-de-nibp-nibp-1010/simulador-de-nibp-nibp-1010-guia-rapida.pdf"
+  },
+  {
     "title": "Manual de simulador no invasivo de presi",
     "team": "Simulador de NIBP - NIBP-1010",
     "type": "Manual",
     "file": "assets/documentos/manuales/Simulador%20de%20no%20invasivo%20de%20presi%C3%B3n/Manual%20de%20simulador%20no%20invasivo%20de%20presi.pdf"
+  },
+  {
+    "title": "Guia rapida - Simulador de Paciente - PS-2220",
+    "team": "Simulador de Paciente - PS-2220",
+    "type": "Guia rapida",
+    "file": "assets/documentos/guias-rapidas/simulador-de-paciente-ps-2220/simulador-de-paciente-ps-2220-guia-rapida.pdf"
   },
   {
     "title": "simulador multiparamentro de paciente manual",

@@ -1,0 +1,496 @@
+% =====================================================================
+%  GUÍA RÁPIDA - SIMULADOR DE NIBP BC BIOMEDICAL NIBP-1010
+%  Incluye el módulo de oximetría MSP-2100 + FingerSim.
+%  Lo marcado como PENDIENTE debe completarse con datos del laboratorio.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{multicol}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{fontawesome5}
+\usepackage{pifont}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+% Las tablas de accesorios y recomendaciones usan bordes completos intencionalmente.
+% chktex-file 44
+
+% ---------------------------------------------------------------------
+%  COLORES
+% ---------------------------------------------------------------------
+\definecolor{darkblue}{RGB}{18,52,110}
+\definecolor{lightblue}{RGB}{235,244,251}
+\definecolor{lightgreen}{RGB}{226,240,217}
+\definecolor{lightred}{RGB}{252,228,228}
+\definecolor{darkgreen}{RGB}{31,122,31}
+\definecolor{darkred}{RGB}{192,0,0}
+\definecolor{placeholderline}{RGB}{184,205,211}
+\definecolor{placeholderfill}{RGB}{248,250,249}
+
+% ---------------------------------------------------------------------
+%  ESTRUCTURA
+% ---------------------------------------------------------------------
+% Banda azul de título de sección
+\newcommand{\seccionbanda}[1]{%
+  \vspace{0.6em}
+  \noindent\colorbox{darkblue}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+    \centering\color{white}\bfseries #1}}\par\vspace{0.6em}
+}
+
+% Fila de dos columnas: texto (55%) + imagen (40%)
+\newcommand{\filacolumnas}[2]{%
+  \noindent\begin{tabular}{@{}p{0.55\linewidth}@{\hspace{0.05\linewidth}}>{\centering\arraybackslash}p{0.40\linewidth}@{}}
+    #1 & #2
+  \end{tabular}\par\vspace{0.8em}
+}
+
+% Campo corto (usar dentro de \begin{datos} ... \end{datos})
+\newcommand{\campo}[2]{%
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr4.4cm-2\fboxsep\relax}{\strut #2}}\\[0.6em]
+}
+\newenvironment{datos}{%
+  \begin{tabular}{@{}p{4cm}p{0.4cm}p{4.4cm}@{}}%
+}{%
+  \end{tabular}%
+}
+
+% Campo de texto largo a todo el ancho (Función, Principio de operación)
+\newcommand{\campoancho}[2]{%
+  \noindent\begin{tabularx}{\linewidth}{@{}p{4cm}p{0.4cm}X@{}}
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\strut #2\strut}}
+  \end{tabularx}\par\vspace{0.6em}
+}
+
+% Caja azul claro a todo el ancho
+\newcommand{\cajaazul}[1]{%
+  \noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{#1}}\par
+}
+
+% Lista con casillas de verificación
+\newenvironment{checklist}{%
+  \begin{itemize}[label=$\square$, itemsep=4pt]%
+}{%
+  \end{itemize}%
+}
+
+% ---------------------------------------------------------------------
+%  IMÁGENES (con respaldo si el archivo no existe)
+% ---------------------------------------------------------------------
+\newcommand{\marcoimg}[1]{%
+  \fcolorbox{white}{white}{#1}%
+}
+\newcommand{\imagenfaltante}[2]{%
+  \fcolorbox{placeholderline}{placeholderfill}{%
+    \parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\scriptsize\color{placeholderline}Imagen pendiente}%
+  }%
+}
+\newcommand{\imagensegura}[3]{%
+  \IfFileExists{#3}{%
+    \includegraphics[width=#1,height=#2,keepaspectratio]{#3}%
+  }{%
+    \imagenfaltante{#1}{#2}%
+  }%
+}
+\newcommand{\equipoimg}[1]{\imagensegura{4cm}{3cm}{#1}}
+\newcommand{\partesimg}[1]{\imagensegura{7cm}{5cm}{#1}}
+\newcommand{\accesorioimg}[1]{\imagensegura{3cm}{2cm}{#1}}
+
+% Fila de la tabla de accesorios: \accesorio{Nombre}{archivo.png}
+\newcommand{\accesorio}[2]{%
+  #1 &
+  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{#2}}}
+  \\ \hline
+}
+
+% ---------------------------------------------------------------------
+%  RECOMENDACIONES
+% ---------------------------------------------------------------------
+\newcommand{\ok}{\textcolor{darkgreen}{\ding{51}}}
+\newcommand{\bad}{\textcolor{darkred}{\ding{55}}}
+% Fila de la tabla: \recomendacion{texto CORRECTO}{texto EVITAR}
+\newcommand{\recomendacion}[2]{%
+  \ok\ #1 & \bad\ #2 \\ \hline
+}
+
+% Bloque de advertencia con ícono
+\newcommand{\advertencia}[1]{%
+  \vspace{1.5em}
+  \noindent
+  \begin{minipage}[c]{0.08\linewidth}
+    \centering\textcolor{red}{\Huge\faExclamationTriangle}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[c]{0.90\linewidth}
+    \textbf{\textcolor{red}{#1}}
+  \end{minipage}\par
+}
+
+% =====================================================================
+\begin{document}
+
+\begin{center}
+  {\color{darkblue}\Huge\bfseries Guía Rápida\par}
+  \vspace{0.8em}
+\end{center}
+
+% ---------- DATOS GENERALES ----------
+\seccionbanda{DATOS GENERALES}
+\filacolumnas{
+  \begin{datos}
+  \campo{Nombre del equipo}{Simulador de NIBP}
+  \campo{Marca}{BC Biomedical}
+  \campo{Modelo}{NIBP-1010}
+  \end{datos}
+}{
+  \marcoimg{\parbox{4cm}{\centering\equipoimg{imagenes/imagen_equipo.png}}}
+}
+
+% ---------- I-10 BIOMED DATA ----------
+\seccionbanda{I-10 BIOMED DATA}
+\filacolumnas{
+  \begin{datos}
+  \campo{Número asociado}{PENDIENTE}
+  \campo{Ubicación del equipo}{PENDIENTE}
+  \campo{Ubicación de accesorios}{PENDIENTE}
+  \end{datos}
+}{
+  \phantom{x}
+}
+
+% ---------- DESCRIPCIÓN DEL EQUIPO ----------
+\seccionbanda{DESCRIPCIÓN DEL EQUIPO}
+\campoancho{Función}{Imita la presión arterial de un paciente para comprobar que un monitor mide bien la presión no invasiva (NIBP). Con el módulo MSP-2100 también permite probar la medición de SpO$_2$.}
+\campoancho{Principio de operación}{Un sensor de presión de precisión mide la presión del brazalete. Según esa presión y la simulación elegida, un motor paso a paso mueve un pistón que genera los pulsos oscilométricos que el monitor interpreta como presión arterial.}
+
+\newpage
+% ---------- PARTES DEL EQUIPO ----------
+\seccionbanda{PARTES DEL EQUIPO}
+
+\begin{center}
+\marcoimg{\parbox{7cm}{\centering\partesimg{imagenes/imagen_partes.png}}}\\[0.3em]
+\textit{Vista frontal - Simulador de NIBP - BC Biomedical - NIBP-1010}
+\end{center}
+
+\vspace{0.8em}
+\begin{multicols}{2}
+\begin{enumerate}[label=\arabic*.,itemsep=2pt]
+\item {Conector de entrada de presión (acople rápido macho).}
+\item {Pantalla LCD gráfica.}
+\item {Teclado de 6 teclas (ver \textit{Teclas}).}
+\item {Conector auxiliar Mini-DIN de 7 pines (módulo de SpO$_2$ MSP-2100 o RS-232).}
+\item {Jack de alimentación de 2.1~mm (12~VDC).}
+\end{enumerate}
+\end{multicols}
+
+\vspace{0.4em}
+\footnotesize{Numeración propia sobre la imagen del manual del fabricante. En el laboratorio el conector auxiliar (4) se usa solo para el módulo MSP-2100; la comunicación RS-232 requiere un cable de comunicación que el laboratorio no tiene. [PENDIENTE: confirmar que no tienen el cable RS-232.]}
+\normalsize
+
+\vspace{0.8em}
+\filbreak
+\noindent\textbf{Pantalla principal (Pressure Only)}\\[0.3em]
+\begin{center}
+\imagensegura{9cm}{4.5cm}{imagenes/pantalla_principal.png}
+\end{center}
+\begin{enumerate}[label=\arabic*.,itemsep=2pt]
+\item {Presión que mide el simulador en ese momento, en mmHg.}
+\item {Presión pico (Peak): la presión máxima alcanzada; se borra con \textit{RESET}. [PENDIENTE: confirmar si el equipo muestra Peak; es una opción de fábrica.]}
+\item {Simulación seleccionada (p. ej. BP - Adult 120/80).}
+\item {Frecuencia cardiaca (HR) y respiratoria (R) de referencia de la simulación.}
+\item {Ajuste de sistólica y diastólica (Syst/Dias). Solo aparece si en SETUP hay un valor distinto de 0.0 (ver \textit{Configuración del simulador (Setup)}).}
+\end{enumerate}
+\footnotesize{Las demás pantallas (onda de salida, gráfica de presión e indicador de batería) se describen en el manual de usuario.}
+\normalsize
+
+% ---------- TECLAS ----------
+\seccionbanda{TECLAS}
+\cajaazul{%
+\begin{itemize}[itemsep=4pt]
+\item {\textbf{POWER:} enciende y apaga el simulador. Al encender vuelve a la pantalla que estaba activa al apagarlo.}
+\item {\textbf{Flechas arriba / abajo (SCREEN):} en la pantalla principal cambian entre las pantallas disponibles. En SETUP cambian el valor del parámetro resaltado.}
+\item {\textbf{SELECT:} en la pantalla principal cambia la simulación (ver \textit{Seleccionar la simulación}). En SETUP mueve el cursor entre los parámetros.}
+\item {\textbf{RESET:} borra el valor de presión pico (Peak). [PENDIENTE: confirmar si el equipo tiene la opción Peak activada.]}
+\item {\textbf{SETUP/RETURN:} entra y sale de la configuración (SETUP). Al salir regresa a la pantalla principal que estaba activa.}
+\end{itemize}
+}
+
+\newpage
+% ---------- ACCESORIOS ----------
+\seccionbanda{ACCESORIOS}
+\renewcommand{\arraystretch}{1.8}
+\begin{longtable}{|p{7.5cm}|>{\centering\arraybackslash}p{5cm}|}
+\hline
+\accesorio{Adaptador de corriente BC20-21112 (12~VDC, 500~mA)}{imagenes/adaptador.png}
+\accesorio{Módulo de oximetría MSP-2100}{../../Accesorios Generales/ModuloSpO2MSP2100.png}
+\accesorio{FingerSim de 80\%, 90\% y 97\% con su estuche}{../../Accesorios Generales/FingerSim.png}
+\accesorio{Adaptador en T y conectores para manguera de NIBP [PENDIENTE: confirmar cuáles tiene el laboratorio]}{imagenes/adaptador_T.png}
+\end{longtable}
+\renewcommand{\arraystretch}{1}
+
+\vspace{0.5em}
+\footnotesize{*Imágenes con fines ilustrativos, procure utilizar los accesorios correspondientemente etiquetados para el equipo. El brazalete, la manguera y el sensor de SpO$_2$ son accesorios del monitor que se prueba.}
+\normalsize
+
+\newpage
+% ---------- RECOMENDACIONES DE USO ----------
+\seccionbanda{RECOMENDACIONES DE USO EN PRÁCTICAS DE LABORATORIO}
+
+\cajaazul{%
+\textbf{El simulador se usa solo para prácticas de laboratorio con monitores; nunca se conecta a una persona.} Las mediciones de NIBP y SpO$_2$ se hacen sobre el simulador, no sobre estudiantes. Para cualquier uso distinto se requiere autorización del \textbf{jefe académico de Biomédica}. Si el simulador estuvo en un lugar más frío o más caliente, déjelo al menos 30 minutos en el laboratorio antes de usarlo (operación entre 15 y 40~°C).
+}
+\vspace{0.8em}
+
+\noindent\textbf{¿El monitor no completa la medición de NIBP o muestra un error?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Revise que el brazalete y las mangueras no estén rotos y que el adaptador en T y el acople rápido estén bien conectados, sin fugas.}
+\item {Verifique que el brazalete esté enrollado firmemente sobre sí mismo o sobre un mandril.}
+\item {Confirme que en la pantalla del simulador esté seleccionada una simulación de presión (Adult, High, Low o Neonatal) y no \textit{Manometer}.}
+\item {Si el simulador funciona con batería y el nivel llegó a 10\%, la simulación de presión se desactiva: conecte el adaptador de corriente. [PENDIENTE: confirmar si el equipo tiene batería.]}
+\item {Revise que el tipo de paciente configurado en el monitor (adulto o neonato) coincida con la simulación elegida.}
+\item {Si persiste, pruebe con otro brazalete u otro monitor.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{¿El monitor no marca exactamente los valores de la simulación (p. ej. 120/80)?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Revise que en la pantalla no aparezca la línea \textit{Syst/Dias}; si aparece, el simulador tiene un ajuste programado (ver \textit{Configuración del simulador (Setup)}).}
+\item {Recuerde que una diferencia pequeña y repetible es normal: cada fabricante de monitores evalúa los pulsos oscilométricos con su propio método, por lo que una misma simulación da lecturas algo distintas en monitores diferentes.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\filbreak
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Conectar el simulador con un adaptador en T entre el brazalete y el monitor.}{Conectar el simulador al monitor sin el brazalete.}
+\recomendacion{Enrollar el brazalete firmemente sobre sí mismo o sobre un mandril.}{Dejar el brazalete suelto o abierto.}
+\recomendacion{Elegir la simulación con \textit{SELECT} antes de iniciar la medición en el monitor.}{Iniciar la medición sin revisar qué simulación está seleccionada.}
+\recomendacion{Dejar \textit{Systolic Shift} y \textit{Diastolic Shift} en 0.0.}{Cambiar esos ajustes para que el monitor ``marque bien''.}
+\recomendacion{Desconectar el adaptador de corriente y las mangueras sujetándolos por el conector.}{Tirar de los cables o de las mangueras.}
+\recomendacion{Limpiar el simulador con un paño húmedo sin pelusa (se puede usar detergente suave), con el equipo apagado y desconectado.}{Sumergirlo, derramarle líquidos o usarlo si pudo entrarle líquido.}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+\advertencia{IMPORTANTE: No modifique \textit{Systolic Shift} ni \textit{Diastolic Shift}. Esos ajustes permiten que el simulador entregue valores no válidos; deben quedar en 0.0 salvo indicación documentada.}
+
+% ---------- VERIFICACIÓN DE ELEMENTOS ----------
+\seccionbanda{VERIFICACIÓN DE ELEMENTOS}
+\cajaazul{%
+\begin{checklist}
+\item {Simulador NIBP-1010 limpio, sin golpes ni teclas dañadas.}
+\item {Adaptador de corriente BC20-21112 con cable y plug en buen estado.}
+\item {Adaptador en T y conectores completos y sin fisuras.}
+\item {Monitor a probar con su brazalete y manguera de NIBP en buen estado.}
+\item {Si usará SpO$_2$: módulo MSP-2100 con cable y conector en buen estado, FingerSim de 80\%, 90\% y 97\% completos, limpios y vigentes, y sensor de SpO$_2$ del monitor.}
+\end{checklist}
+}
+
+\newpage
+% ---------- MONTAJE ----------
+\seccionbanda{MONTAJE}
+\noindent\textit{Nota: las simulaciones se realizan únicamente con el monitor conectado al simulador, nunca con un paciente conectado.}\\[0.3em]
+\begin{center}
+\imagensegura{11cm}{2.5cm}{imagenes/conexion_T.png}\\[0.2em]
+\footnotesize\textit{Conexión: brazalete (Blood Pressure Cuff) - adaptador en T - monitor (DUT), con el simulador en la salida libre de la T.}
+\end{center}
+\cajaazul{%
+\begin{checklist}
+\item {Conecte el adaptador de corriente al tomacorriente de pared. Si no se dispara la protección ni se produce chispa, es seguro continuar.}
+\item {Conecte el plug del adaptador al jack de alimentación (5) del simulador.}
+\item {Enrolle el brazalete firmemente sobre sí mismo o sobre un mandril.}
+\item {Desconecte la manguera del brazalete del monitor e inserte el adaptador en T entre el brazalete y el monitor.}
+\item {Conecte la salida libre del adaptador en T al conector de entrada de presión (1) del simulador hasta que el acople rápido quede firme.}
+\item {Si va a probar SpO$_2$, encienda el simulador y siga el montaje de la sección \textit{Módulo de oximetría: MSP-2100 + FingerSim}.}
+\end{checklist}
+}
+
+% ---------- ENCENDIDO, CONFIGURACIÓN Y APAGADO ----------
+\seccionbanda{ENCENDIDO, CONFIGURACIÓN Y APAGADO}
+
+\noindent\textbf{Encendido}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Presione \textit{POWER}. [PENDIENTE: confirmar en el equipo si basta presionarla o hay que mantenerla presionada.]}
+\item {El simulador vuelve a la pantalla que estaba activa cuando se apagó. Use las flechas para ir a la pantalla principal (ver \textit{Pantalla principal (Pressure Only)}).}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Seleccionar la simulación}\\[0.3em]
+\cajaazul{%
+Presione \textit{SELECT} en la pantalla principal; cada pulsación pasa a la siguiente simulación en un ciclo continuo:
+\begin{itemize}[itemsep=2pt]
+\item {Adult 120/80 (media 93 mmHg, HR 80).}
+\item {Adult 120/80 w/Pace (media 93 mmHg, HR 80).}
+\item {Adult High 190/120 (media 150 mmHg, HR 80).}
+\item {Adult Low 80/40 (media 53 mmHg, HR 80).}
+\item {Neonatal 70/40 (media 55 mmHg, HR 94).}
+\item {Manometer: el simulador solo mide presión (hasta $\pm$500 mmHg) y no genera pulsos.}
+\end{itemize}
+[PENDIENTE: confirmar en el equipo si también aparece \textit{Alarm Test}; el manual la indica como opcional.]
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Medición en el monitor}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Con la simulación elegida, inicie la medición de NIBP en el monitor.}
+\item {El simulador genera los pulsos automáticamente cuando detecta la presión del brazalete; no hay que presionar ninguna tecla.}
+\item {Compare la lectura del monitor con los valores de la simulación (ver \textit{¿El monitor no marca exactamente los valores de la simulación (p. ej. 120/80)?}).}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Configuración del simulador (Setup)}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Presione \textit{SETUP/RETURN} para entrar.}
+\item {Presione \textit{SELECT} para resaltar el parámetro y use las flechas para cambiar su valor.}
+\item {\textit{Systolic Shift} y \textit{Diastolic Shift} ($\pm$50.0): desplazan la sistólica y la diastólica simuladas; no equivalen directamente a mmHg. Deben quedar en 0.0.}
+\item {\textit{SpO$_2$ Output} (Off/On): activa la salida del módulo MSP-2100 (ver \textit{Módulo de oximetría: MSP-2100 + FingerSim}).}
+\item {Presione \textit{SETUP/RETURN} para salir y volver a la pantalla principal.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Restablecer la configuración de fábrica}\\[0.3em]
+\cajaazul{%
+El manual no indica un procedimiento para restablecer la configuración de fábrica. Para dejar el simulador en su estado normal, ponga \textit{Systolic Shift} y \textit{Diastolic Shift} en 0.0 y \textit{SpO$_2$ Output} en Off. [PENDIENTE: confirmar si el laboratorio tiene otro procedimiento.]
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Apagado}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Si usó el módulo de oximetría, haga primero su desmontaje con el simulador aún encendido (ver \textit{Módulo de oximetría: MSP-2100 + FingerSim}).}
+\item {Presione \textit{POWER} para apagar el simulador.}
+\end{checklist}
+}
+
+% ---------- DESMONTAJE ----------
+\seccionbanda{DESMONTAJE}
+\cajaazul{%
+\begin{checklist}
+\item {Desconecte la manguera del adaptador en T del conector de entrada de presión (1) sujetándola por el acople.}
+\item {Retire el adaptador en T y vuelva a conectar el brazalete directamente al monitor.}
+\item {Desconecte el adaptador de corriente del tomacorriente de pared y luego del jack de alimentación (5), sujetándolo por el plug.}
+\item {Limpie el simulador con un paño húmedo sin pelusa.}
+\item {Regrese el simulador, el adaptador y los conectores a su lugar.}
+\end{checklist}
+}
+
+\newpage
+% ---------- MÓDULO DE OXIMETRÍA ----------
+\seccionbanda{MÓDULO DE OXIMETRÍA: MSP-2100 + FINGERSIM}
+
+\filacolumnas{
+\small El MSP-2100 se conecta al conector auxiliar (4) y aloja un FingerSim, un dedo artificial que contiene un valor fijo de SpO$_2$ (80\%, 90\% o 97\%). El simulador envía el pulso al módulo y el sensor del oxímetro lee la SpO$_2$ del FingerSim. El módulo no tiene ajustes propios: se activa con \textit{SpO$_2$ Output} en SETUP.
+}{
+\marcoimg{\parbox{4cm}{\centering\equipoimg{../../Accesorios Generales/ModuloSpO2MSP2100.png}}}
+}
+
+\noindent\textbf{Montaje del módulo de oximetría}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Con el simulador encendido, verifique que en SETUP \textit{SpO$_2$ Output} esté en Off; el MSP-2100 y el FingerSim se conectan y se retiran solo con la salida apagada.}
+\item {Conecte el MSP-2100 al conector auxiliar (4) sujetándolo por la parte rígida del conector. [PENDIENTE: confirmar hacia dónde debe quedar la flecha del conector en el NIBP-1010.]}
+\item {Mantenga presionado el botón \textit{Release Button} (parte inferior del MSP-2100) e inserte el FingerSim por su extremo plano de color en la ranura, sujetándolo por los lados, hasta el tope. Suelte el botón para que el módulo lo sujete.}
+\item {Coloque el sensor del oxímetro sobre el FingerSim. El sensor de pinza debe quedar insertado hasta el tope.}
+\item {Acomode el cable del sensor para que no tire ni mueva el sensor.}
+\item {En SETUP ponga \textit{SpO$_2$ Output} en On y salga con \textit{SETUP/RETURN}.}
+\item {Espere unos 30 segundos para que el oxímetro se estabilice.}
+\item {Verifique que el oxímetro muestre una SpO$_2$ cercana al valor del FingerSim y una frecuencia de pulso. [PENDIENTE: confirmar en el equipo qué frecuencia de pulso marca y si depende de la simulación seleccionada.]}
+\item {Si desea cambiar de FingerSim, ponga \textit{SpO$_2$ Output} en Off, retire el FingerSim manteniendo presionado el \textit{Release Button} e inserte el nuevo de la misma manera; luego vuelva a ponerlo en On.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Desmontaje del módulo de oximetría}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {En SETUP ponga \textit{SpO$_2$ Output} en Off.}
+\item {Retire el sensor del oxímetro del FingerSim.}
+\item {Mantenga presionado el \textit{Release Button} y saque el FingerSim sujetándolo por el extremo de color, sin doblarlo.}
+\item {Desconecte el MSP-2100 del conector auxiliar (4) sujetándolo por la parte rígida del conector; nunca tire del cable.}
+\item {Limpie los FingerSim con alcohol isopropílico y guárdelos en su estuche, lejos del sol y entre 0 y 40~°C.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{¿El monitor no detecta SpO$_2$ o marca un valor distinto al del FingerSim?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Revise que el FingerSim no esté agrietado, con fuga o vencido.}
+\item {Verifique que el MSP-2100 esté conectado al conector auxiliar (4) y que en SETUP \textit{SpO$_2$ Output} esté en On.}
+\item {Confirme que el simulador esté conectado al adaptador de corriente. [PENDIENTE: confirmar si el módulo funciona con el NIBP-1010 a batería.]}
+\item {Si los valores saltan, revise que el sensor esté bien colocado y que nada lo mueva ni tire del cable.}
+\item {Si el valor es distinto, recuerde que una diferencia pequeña es normal: cada fabricante de oxímetros y cada sensor interpreta la luz de forma ligeramente distinta.}
+\item {Si el FingerSim estuvo en otro lugar con otras condiciones ambientales, déjelo reposar 1 hora a temperatura ambiente. Fuera de 20 a 25~°C el valor esperado cambia: sube con el calor y baja con el frío (p. ej., el de 80\% marca cerca de 83\% a 32~°C).}
+\item {Si persiste, pruebe con otro sensor u otro oxímetro.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\filbreak
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Poner \textit{SpO$_2$ Output} en Off y presionar el \textit{Release Button} para insertar o retirar el FingerSim.}{Meter o sacar el FingerSim a la fuerza sin presionar el botón; se daña.}
+\recomendacion{Manipular los FingerSim con cuidado y sujetarlos por los lados al insertarlos.}{Golpearlos o doblarlos.}
+\recomendacion{Limpiar los FingerSim con alcohol isopropílico y guardarlos en su estuche.}{Dejarlos al sol o fuera del estuche.}
+\recomendacion{Conectar y desconectar el MSP-2100 sujetándolo por la parte rígida del conector.}{Tirar del cable del módulo o del sensor.}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+% ---------- OBSERVACIONES EN INVENTARIO ----------
+\seccionbanda{OBSERVACIONES EN INVENTARIO}
+\cajaazul{%
+\begin{itemize}[itemsep=4pt]
+\item {PENDIENTE}
+\end{itemize}
+}
+
+\newpage
+% ---------- MANUAL DIGITAL ----------
+\seccionbanda{MANUAL DIGITAL}
+\cajaazul{%
+\vspace{0.5em}
+Recursos y videos de entrenamiento: \href{https://www.bcgroupintl.com}{Sitio web de BC Group International} \\
+
+Manual de operación: \href{PENDIENTE}{Manual de usuario NIBP-1000 Series (BC Biomedical)} [PENDIENTE: enlace] \\
+\vspace{0.5em}
+}
+
+\end{document}

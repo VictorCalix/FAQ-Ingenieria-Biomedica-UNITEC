@@ -1,0 +1,567 @@
+% =====================================================================
+%  GUÍA RÁPIDA - SIMULADOR DE PACIENTE BC BIOMEDICAL PS-2220
+%  Basada en: PS-2200 Series User Manual, Rev 13 (12/20)
+%  Los campos marcados como PENDIENTE requieren información del laboratorio.
+% =====================================================================
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{multicol}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{fontawesome5}
+\usepackage{pifont}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+% Las tablas de accesorios y recomendaciones usan bordes completos intencionalmente.
+% chktex-file 44
+
+% ---------------------------------------------------------------------
+%  COLORES
+% ---------------------------------------------------------------------
+\definecolor{darkblue}{RGB}{18,52,110}
+\definecolor{lightblue}{RGB}{235,244,251}
+\definecolor{lightgreen}{RGB}{226,240,217}
+\definecolor{lightred}{RGB}{252,228,228}
+\definecolor{darkgreen}{RGB}{31,122,31}
+\definecolor{darkred}{RGB}{192,0,0}
+\definecolor{placeholderline}{RGB}{184,205,211}
+\definecolor{placeholderfill}{RGB}{248,250,249}
+
+% ---------------------------------------------------------------------
+%  ESTRUCTURA
+% ---------------------------------------------------------------------
+% Banda azul de título de sección
+\newcommand{\seccionbanda}[1]{%
+  \vspace{0.6em}
+  \noindent\colorbox{darkblue}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+    \centering\color{white}\bfseries #1}}\par\vspace{0.6em}
+}
+
+% Fila de dos columnas: texto (55%) + imagen (40%)
+\newcommand{\filacolumnas}[2]{%
+  \noindent\begin{tabular}{@{}p{0.55\linewidth}@{\hspace{0.05\linewidth}}>{\centering\arraybackslash}p{0.40\linewidth}@{}}
+    #1 & #2
+  \end{tabular}\par\vspace{0.8em}
+}
+
+% Campo corto (usar dentro de \begin{datos} ... \end{datos})
+\newcommand{\campo}[2]{%
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr4.4cm-2\fboxsep\relax}{\strut #2}}\\[0.6em]
+}
+\newenvironment{datos}{%
+  \begin{tabular}{@{}p{4cm}p{0.4cm}p{4.4cm}@{}}%
+}{%
+  \end{tabular}%
+}
+
+% Campo de texto largo a todo el ancho (Función, Principio de operación)
+\newcommand{\campoancho}[2]{%
+  \noindent\begin{tabularx}{\linewidth}{@{}p{4cm}p{0.4cm}X@{}}
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\strut #2\strut}}
+  \end{tabularx}\par\vspace{0.6em}
+}
+
+% Caja azul claro a todo el ancho
+\newcommand{\cajaazul}[1]{%
+  \noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{#1}}\par
+}
+
+% Lista con casillas de verificación
+\newenvironment{checklist}{%
+  \begin{itemize}[label=$\square$, itemsep=4pt]%
+}{%
+  \end{itemize}%
+}
+
+% ---------------------------------------------------------------------
+%  IMÁGENES (con respaldo si el archivo no existe)
+% ---------------------------------------------------------------------
+\newcommand{\marcoimg}[1]{%
+  \fcolorbox{white}{white}{#1}%
+}
+\newcommand{\imagenfaltante}[2]{%
+  \fcolorbox{placeholderline}{placeholderfill}{%
+    \parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\scriptsize\color{placeholderline}Imagen pendiente}%
+  }%
+}
+\newcommand{\imagensegura}[3]{%
+  \IfFileExists{#3}{%
+    \includegraphics[width=#1,height=#2,keepaspectratio]{#3}%
+  }{%
+    \imagenfaltante{#1}{#2}%
+  }%
+}
+\newcommand{\equipoimg}[1]{\imagensegura{4cm}{3cm}{#1}}
+\newcommand{\partesimg}[1]{\imagensegura{7cm}{5cm}{#1}}
+\newcommand{\accesorioimg}[1]{\imagensegura{3cm}{2cm}{#1}}
+
+% Fila de la tabla de accesorios: \accesorio{Nombre}{archivo.png}
+\newcommand{\accesorio}[2]{%
+  #1 &
+  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{#2}}}
+  \\ \hline
+}
+
+% ---------------------------------------------------------------------
+%  RECOMENDACIONES
+% ---------------------------------------------------------------------
+\newcommand{\ok}{\textcolor{darkgreen}{\ding{51}}}
+\newcommand{\bad}{\textcolor{darkred}{\ding{55}}}
+% Fila de la tabla: \recomendacion{texto CORRECTO}{texto EVITAR}
+\newcommand{\recomendacion}[2]{%
+  \ok\ #1 & \bad\ #2 \\ \hline
+}
+
+% Bloque de advertencia con ícono
+\newcommand{\advertencia}[1]{%
+  \vspace{1.5em}
+  \noindent
+  \begin{minipage}[c]{0.08\linewidth}
+    \centering\textcolor{red}{\Huge\faExclamationTriangle}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[c]{0.90\linewidth}
+    \textbf{\textcolor{red}{#1}}
+  \end{minipage}\par
+}
+
+% =====================================================================
+\begin{document}
+
+\begin{center}
+  {\color{darkblue}\Huge\bfseries Guía Rápida\par}
+  \vspace{0.8em}
+\end{center}
+
+% ---------- ÍNDICE ----------
+\cajaazul{%
+\small
+\noindent\textbf{Índice} \textit{(haga clic en una sección para ir a ella)}\\[0.3em]
+\begin{minipage}[t]{0.48\linewidth}
+\noindent{\hyperref[sec:datos]{Datos generales}}\dotfill\pageref{sec:datos}\\
+\noindent{\hyperref[sec:i10]{I-10 Biomed data}}\dotfill\pageref{sec:i10}\\
+\noindent{\hyperref[sec:descripcion]{Descripción del equipo}}\dotfill\pageref{sec:descripcion}\\
+\noindent{\hyperref[sec:partes]{Partes del equipo}}\dotfill\pageref{sec:partes}\\
+\noindent{\hyperref[sec:teclas]{Teclas}}\dotfill\pageref{sec:teclas}\\
+\noindent{\hyperref[sec:pantalla]{Pantalla principal}}\dotfill\pageref{sec:pantalla}\\
+\noindent{\hyperref[sec:accesorios]{Accesorios}}\dotfill\pageref{sec:accesorios}\\
+\noindent{\hyperref[sec:recomendaciones]{Recomendaciones de uso y buenas prácticas}}\dotfill\pageref{sec:recomendaciones}\\
+\noindent{\hyperref[sec:verificacion]{Verificación de elementos}}\dotfill\pageref{sec:verificacion}\\
+\noindent{\hyperref[sec:montaje]{Montaje}}\dotfill\pageref{sec:montaje}\\
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\noindent\hspace*{1em}\textit{\hyperref[sub:montajespo2]{Montaje de SpO$_2$}}\dotfill\pageref{sub:montajespo2}\\
+\noindent{\hyperref[sec:configuracion]{Encendido, configuración y apagado}}\dotfill\pageref{sec:configuracion}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:configspo2]{Configuración de SpO$_2$}}\dotfill\pageref{sub:configspo2}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:fabrica]{Restablecer configuración de fábrica}}\dotfill\pageref{sub:fabrica}\\
+\noindent{\hyperref[sec:desmontaje]{Desmontaje}}\dotfill\pageref{sec:desmontaje}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:desmontajespo2]{Desmontaje de SpO$_2$}}\dotfill\pageref{sub:desmontajespo2}\\
+\noindent{\hyperref[sec:oximetria]{Módulo de oximetría (MSP-2100 + FingerSim)}}\dotfill\pageref{sec:oximetria}\\
+\noindent{\hyperref[sec:problemas]{SpO$_2$: problemas frecuentes y soluciones}}\dotfill\pageref{sec:problemas}\\
+\noindent{\hyperref[sec:observaciones]{Observaciones en inventario}}\dotfill\pageref{sec:observaciones}\\
+\noindent{\hyperref[sec:manual]{Manual digital}}\dotfill\pageref{sec:manual}\\
+\end{minipage}
+}
+\vspace{0.6em}
+
+% ---------- DATOS GENERALES ----------
+\phantomsection\label{sec:datos}
+\seccionbanda{DATOS GENERALES}
+\filacolumnas{
+  \begin{datos}
+  \campo{Nombre del equipo}{Simulador de paciente multiparámetro}
+  \campo{Marca}{BC Biomedical}
+  \campo{Modelo}{PS-2220}
+  \end{datos}
+}{
+  \marcoimg{\parbox{4cm}{\centering\equipoimg{imagen_equipo.png}}}
+}
+
+% ---------- I-10 BIOMED DATA ----------
+\phantomsection\label{sec:i10}
+\seccionbanda{I-10 BIOMED DATA}
+\filacolumnas{
+  \begin{datos}
+  \campo{Número asociado}{1 y 2}
+  \campo{Ubicación del equipo}{Armario B}
+  \campo{Ubicación de accesorios}{Armario B}
+  \end{datos}
+}{
+  \phantom{x}
+}
+
+% ---------- DESCRIPCIÓN DEL EQUIPO ----------
+\phantomsection\label{sec:descripcion}
+\seccionbanda{DESCRIPCIÓN DEL EQUIPO}
+\campoancho{Función}{Imitar las señales de un paciente (ECG, respiración, presión invasiva, temperatura y, con su módulo, SpO$_2$) para probar monitores y practicar sin necesidad de un paciente real.}
+\campoancho{Principio de operación}{Un microprocesador almacena las formas de onda fisiológicas en forma digital y las convierte en señales analógicas calibradas (voltaje para ECG, variación de impedancia para respiración, salida equivalente a un transductor para presión y resistencia equivalente a un termistor para temperatura), que se entregan por sus conectores para que el monitor las interprete como provenientes de un paciente.}
+
+\newpage
+% ---------- PARTES DEL EQUIPO ----------
+\phantomsection\label{sec:partes}
+\seccionbanda{PARTES DEL EQUIPO}
+
+\begin{center}
+\marcoimg{\parbox{7cm}{\centering\partesimg{imagen_partes.png}}}\\[0.3em]
+\textit{Vista frontal y lateral derecha - Simulador de paciente - BC Biomedical - PS-2220}
+\end{center}
+
+\vspace{0.8em}
+\begin{multicols}{2}
+\begin{enumerate}[label=\arabic*.,itemsep=2pt]
+\item {10 conectores universales de derivaciones (RA/R, LA/L, RL/N, LL/F, V1--V6/C1--C6)}
+\item {Terminales de prueba de continuidad de cables}
+\item {Pantalla LCD 1: ECG, respiración y temperatura}
+\item {Pantalla LCD 2: presión arterial}
+\item {Teclas de navegación (flechas curvas, arriba/abajo, ENTER, CHOICES, QUIT)}
+\item {8 teclas de categoría (Normal Sinus Rhythm, Arrhythmias, Pacemaker, Performance, Fetal/Maternal, Cardiac Output, Training, Setup)}
+\item {Tecla POWER}
+\item {Tecla BACK LIGHT}
+\item {Conectores mini-DIN de 6 pines BP1 y BP2 (presión invasiva)}
+\item {Conector mini-DIN de 8 pines CO/TEMP (temperatura o gasto cardíaco)}
+\item {Conector mini-DIN de 7 pines AUX (SpO$_2$, RS-232, salida de alto nivel)}
+\item {Jack de 2.1 mm para eliminador de batería (fuente)}
+\end{enumerate}
+\end{multicols}
+
+\vspace{0.4em}
+\footnotesize{El compartimento de dos baterías de 9 V se encuentra en la parte posterior y no es visible en la vista frontal. \\
+Los conectores BP1 y BP2 (presión invasiva) no se usan en el laboratorio, ya que no se cuenta con cable de presión invasiva. \\
+El conector CO/TEMP tampoco se usa: no se cuenta con cables de temperatura y la opción de gasto cardíaco no está activada en este equipo.}
+\normalsize
+
+\vspace{0.8em}
+\filbreak
+\phantomsection\label{sec:teclas}
+\seccionbanda{TECLAS}
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item {\textbf{Flechas curvas izquierda / derecha:} mueven el cursor entre los parámetros que se muestran en pantalla.}
+\item {\textbf{Flechas arriba / abajo:} cambian la opción del parámetro resaltado; el cursor parpadea hasta que se confirme el cambio.}
+\item {\textbf{ENTER:} confirma la opción elegida; además dispara las arritmias manuales, la apnea temporizada y avanza un paso en los modos automáticos.}
+\item {\textbf{CHOICES:} abre un submenú con todas las opciones del parámetro resaltado.}
+\item {\textbf{QUIT:} regresa al estado anterior sin guardar cambios, sale de los modos automáticos y cierra el aviso de batería baja.}
+\item {\textbf{Normal Sinus Rhythm:} entra al modo de ritmo sinusal normal.}
+\item {\textbf{Arrhythmias:} entra a la categoría de arritmias.}
+\item {\textbf{Pacemaker:} entra a la categoría de ritmos de marcapasos.}
+\item {\textbf{Performance:} entra a las ondas de prueba de desempeño (seno, cuadrada, triangular, pulso y onda R).}
+\item {\textbf{Fetal/Maternal:} no está activada en este equipo.}
+\item {\textbf{Cardiac Output:} no está activada en este equipo.}
+\item {\textbf{Training:} abre el modo de entrenamiento para practicar la identificación de arritmias.}
+\item {\textbf{Setup:} abre la configuración; cada pulsación alterna entre Output Setup y System Setup.}
+\item {\textbf{BACK LIGHT:} enciende o apaga la luz de fondo de las pantallas.}
+\item {\textbf{POWER:} una pulsación enciende el equipo; mantenerla presionada 1 segundo lo apaga.}
+\end{itemize}
+}
+\vspace{0.3em}
+\footnotesize{Cada tecla aceptada produce un clic y una tecla no válida produce un tono de error.}
+\normalsize
+
+% ---------- PANTALLAS PRINCIPALES ----------
+\newcommand{\marca}[1]{\textcolor{darkred}{\ding{#1}}}
+\vspace{0.8em}
+\filbreak
+\phantomsection\label{sec:pantalla}
+\seccionbanda{PANTALLA PRINCIPAL}
+\begin{center}
+\fcolorbox{darkblue}{placeholderfill}{\parbox{7.4cm}{\centering\ttfamily\small
+Normal Sinus Rhythm \marca{182}\\[0.2em]
+80 BPM \marca{183}\quad 1.0 mV \marca{184}\quad Adult \marca{185}\\[0.2em]
+ST: 0.0 mV \marca{186}\quad Artf: None \marca{187}\\[-0.4em]
+\rule{7cm}{0.4pt}\\
+20 BrPM \marca{188}\quad 1.0 ohms \marca{189}\\[-0.4em]
+\rule{7cm}{0.4pt}\\
+37.0 C\quad 98.6 F
+}}\\[0.3em]
+\textit{Pantalla superior: ECG, respiración y temperatura (valores de fábrica)}
+\end{center}
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item[\marca{182}] {Categoría activa; cambia con las teclas de categoría.}
+\item[\marca{183}] {Frecuencia cardíaca: 30 a 300 BPM, o Auto para recorrerlas todas.}
+\item[\marca{184}] {Amplitud del ECG en derivación II: 0.05 a 5.0 mV.}
+\item[\marca{185}] {Tipo de paciente: Adult (QRS de 80 ms) o Ped (QRS de 40 ms).}
+\item[\marca{186}] {Elevación o depresión del segmento ST: $-$0.8 a +0.8 mV (solo en adulto y hasta 180 BPM).}
+\item[\marca{187}] {Artefacto: None, 50 Hz, 60 Hz, Muscle, Wander (línea base) o Resp.}
+\item[\marca{188}] {Frecuencia respiratoria: 15 a 120 BrPM, Apnea continua o apnea de 12, 22 o 32 s.}
+\item[\marca{189}] {Variación de impedancia respiratoria: 0.1 a 3.0 $\Omega$.}
+\end{itemize}
+}
+
+\vspace{0.3em}
+\footnotesize{Si necesita la referencia de otra pantalla (arritmias, marcapasos, desempeño, presión invasiva, Setup o entrenamiento), consúltela en el manual del fabricante.}
+\normalsize
+
+\filbreak
+
+% ---------- ACCESORIOS ----------
+\phantomsection\label{sec:accesorios}
+\seccionbanda{ACCESORIOS}
+\renewcommand{\arraystretch}{1.8}
+\begin{longtable}{|p{7.5cm}|>{\centering\arraybackslash}p{5cm}|}
+\hline
+
+\accesorio{Fuente de poder (eliminador de batería 10 VDC)}{../../Accesorios Generales/FuenteAlimentacionUniversalBCBiomedical.png}
+\accesorio{Módulo de gasto cardíaco (no utilizable: opción no activada en este equipo)}{accesorio_mco2100.png}
+\accesorio{Módulo de SpO$_2$}{../../Accesorios Generales/ModuloSpO2MSP2100.png}
+\accesorio{FingerSim 80\%, 90\% y 97\%}{../../Accesorios Generales/FingerSim.png}
+\end{longtable}
+\renewcommand{\arraystretch}{1}
+
+\vspace{0.5em}
+\footnotesize{*Imágenes con fines ilustrativos, procure utilizar los accesorios correspondientemente etiquetados para el equipo.}
+\normalsize
+\newpage
+% ---------- RECOMENDACIONES DE USO ----------
+\phantomsection\label{sec:recomendaciones}
+\seccionbanda{RECOMENDACIONES DE USO Y BUENAS PRÁCTICAS}
+
+\cajaazul{%
+\textbf{El PS-2220 es un equipo de prueba: se conecta únicamente al monitor bajo prueba, nunca a una persona.} El fabricante indica que debe ser usado por personal técnico capacitado, inspeccionado antes de cada uso y operado entre 15 y 40~°C; si estuvo guardado fuera de ese rango, déjelo aclimatar al menos 30 minutos antes de encenderlo.
+}
+\vspace{0.3em}
+\noindent\textit{Si tiene problemas con la lectura de SpO$_2$, consulte la sección \textup{SpO$_2$: problemas frecuentes, soluciones y recomendaciones}, al final de la guía.}\\[0.5em]
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Configurar en SETUP la derivación de respiración según el monitor antes de iniciar.}{Iniciar la práctica sin revisar la configuración de salidas del simulador.}
+\recomendacion{Conectar los cables del monitor según las etiquetas de color AHA/IEC del panel.}{Forzar los conectores mini-DIN o tirar del cable para desconectar.}
+\recomendacion{Salir de los modos automáticos con QUIT antes de cambiar de práctica.}{Desconectar cables mientras corre una secuencia automática.}
+\recomendacion{Limpiar el simulador con un paño ligeramente humedecido con alcohol.}{Sumergir el equipo, derramarle líquidos u operarlo si se mojó.}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+\filbreak
+% ---------- VERIFICACIÓN DE ELEMENTOS ----------
+\phantomsection\label{sec:verificacion}
+\seccionbanda{VERIFICACIÓN DE ELEMENTOS}
+\cajaazul{%
+\begin{checklist}
+\item {Carcasa, panel frontal y pantallas sin golpes, grietas ni signos de líquido.}
+\item {Bornes de derivaciones y conectores mini-DIN sin pines doblados ni sueltos.}
+\item {El equipo enciende y muestra un nivel de batería mayor a 5\% (SETUP > System Setup).}
+\item {Cable de alimentación y fuente de poder presentes y en buen estado.}
+\item {Módulo MCO-2100 y su cable presentes y en buen estado.}
+\item {Módulo MSP-2100 y su cable presentes y en buen estado.}
+\item {FingerSim de 80\%, 90\% y 97\% completos y limpios.}
+\end{checklist}
+}
+
+\newpage
+% ---------- MONTAJE ----------
+\phantomsection\label{sec:montaje}
+\seccionbanda{MONTAJE}
+\noindent\textit{Nota: las simulaciones se realizan únicamente con el monitor conectado al simulador.}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Si trabajará con baterías: verifique que el compartimento posterior tenga dos baterías alcalinas de 9 V (el MSP-2100 no funciona con baterías).}
+\item {Si no trabajará con baterías: conecte el cable de alimentación a la fuente de poder. De manera contraria omita los siguientes dos pasos.}
+\item {Conecte el cable de alimentación al tomacorriente de pared. Si no se dispara la protección ni se produce chispa, es seguro continuar.}
+\item {Conecte el plug de la fuente al jack lateral del simulador. La fuente alimenta el equipo pero no carga las baterías.}
+\item {Encienda el simulador presionando la tecla POWER una vez; no es necesario mantenerla presionada. Cada tecla aceptada produce un clic (un tono de error indica tecla no válida) y ambas pantallas muestran los parámetros activos.}
+\item {Si trabaja con baterías, revise el nivel en System Setup. Al llegar a 5\% aparece un aviso cada minuto (QUIT lo cierra) y al 0\% el equipo se apaga solo.}
+\item {Conecte las derivaciones de ECG del monitor a los bornes correspondientes según el color AHA/IEC.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:montajespo2}
+\noindent\textbf{Montaje de SpO$_2$}\\[0.3em]
+\noindent\textit{De no usar SpO$_2$, omita este recuadro. Si el monitor no detecta SpO$_2$ o marca un valor distinto, consulte la sección "\textup{SpO$_2$: problemas frecuentes, soluciones y recomendaciones"}.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Si las condiciones ambientales cambiaron abruptamente, deje los FingerSim al menos 1 hora a temperatura ambiente antes de usarlos; trabajan entre 18 y 32~°C.}
+\item {Revise cada FingerSim: sin grietas, sin fuga de líquido y con la fecha de calibración del mango vigente.}
+\item {Con el simulador alimentado por la fuente de poder, conecte el MSP-2100 al puerto AUX sujetándolo por la parte rígida del conector, con las flechas de esa parte hacia arriba.}
+\item {Verifique que en SETUP (Output Setup) \textit{SpO$_2$ Output} esté en \textit{Disabled}; el FingerSim se inserta y se retira solo con la salida apagada.}
+\item {Mantenga presionado el botón \textit{Release Button} (parte inferior del MSP-2100) e inserte el FingerSim por su extremo plano de color en la ranura, sujetándolo por los lados, hasta el tope. Suelte el botón para que el módulo lo sujete.}
+\item {Coloque el sensor del oxímetro sobre el FingerSim. El sensor de pinza debe quedar insertado hasta el tope.}
+\item {Acomode el cable del sensor para que no tire ni mueva el sensor.}
+\end{checklist}
+}
+
+\filbreak
+% ---------- ENCENDIDO, CONFIGURACIÓN Y APAGADO ----------
+\phantomsection\label{sec:configuracion}
+\seccionbanda{ENCENDIDO, CONFIGURACIÓN Y APAGADO}
+\noindent\textbf{Configuración del simulador (Setup)}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Presione la tecla \textit{Setup}. Cada vez que la vuelva a presionar alterna entre las pantallas \textit{Output Setup} y \textit{System Setup}.}
+\item {Mueva el cursor entre parámetros con las flechas curvas, cambie el valor con las flechas arriba/abajo (o vea todas las opciones con CHOICES) y confirme con ENTER. Si el cursor parpadea, el cambio aún no se ha confirmado; QUIT lo descarta.}
+\item {\textbf{Output Setup}:
+  \begin{itemize}[itemsep=1pt]
+  \item {Salida de SpO$_2$: Enabled / Disabled (fábrica: Disabled).}
+  \item {Línea base de respiración: 500, 1000, 1500 o 2000 $\Omega$ (fábrica: 1000 $\Omega$). Puede dejarse en 1000 $\Omega$.}
+  \item {Derivación de respiración: Left Arm o Left Leg (fábrica: Left Arm). Debe coincidir con la derivación de respiración del monitor: derivación I $\rightarrow$ Left Arm; derivación II $\rightarrow$ Left Leg.}
+  \end{itemize}}
+\item {Para salir del SETUP presione QUIT o una de las teclas Normal Sinus Rhythm, Arrhythmias o Performance.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\noindent\textbf{Configuración de la simulación}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Seleccione la categoría de simulación con su tecla y ajuste los parámetros con las flechas, CHOICES y ENTER.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\phantomsection\label{sub:configspo2}
+\noindent\textbf{Configuración de SpO$_2$}\\[0.3em]
+\noindent\textit{De no usar SpO$_2$, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {En SETUP (Output Setup) ponga \textit{SpO$_2$ Output} en \textit{Enabled}, entre a Normal Sinus Rhythm y elija una frecuencia de 180 BPM o menos.}
+\item {Espere unos 30 segundos para que el oxímetro se estabilice.}
+\item {Verifique que el oxímetro muestre una SpO$_2$ cercana al valor del FingerSim y la misma frecuencia de pulso del simulador.}
+\item {Si desea cambiar de FingerSim durante la simulación, ponga \textit{SpO$_2$ Output} en \textit{Disabled}, retire el FingerSim manteniendo presionado el \textit{Release Button} e inserte el nuevo de la misma manera indicada anteriormente; luego vuelva a ponerlo en \textit{Enabled}.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:fabrica}
+\noindent\textbf{Restablecer la configuración de fábrica}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Presione \textit{Setup} hasta llegar a la pantalla \textit{System Setup}.}
+\item {Resalte el parámetro \textit{Power up with}, seleccione \textit{Default} y confirme con ENTER.}
+\item {Apague el simulador (POWER sostenido 1 s) y vuelva a encenderlo: iniciará con los valores de fábrica (ECG 80 BPM, 1.0 mV, adulto, sin artefacto; respiración 20 BrPM, 1.0 $\Omega$, base 1000 $\Omega$ en LA).}
+\item {Otras opciones: \textit{Last} recupera la última configuración usada y \textit{Custom} carga una configuración guardada. Para guardarla, ajuste el equipo como lo desea, seleccione \textit{Set Custom Defaults} y presione ENTER.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\filbreak
+% ---------- DESMONTAJE ----------
+\phantomsection\label{sec:desmontaje}
+\seccionbanda{DESMONTAJE}
+\cajaazul{%
+\begin{checklist}
+\item {Detenga cualquier modo automático o secuencia con QUIT. Si utilizó el módulo de SpO$_2$, en SETUP (Output Setup) ponga \textit{SpO$_2$ Output} en \textit{Disabled}.}
+\item {Apague el monitor bajo prueba.}
+\item {Apague el simulador manteniendo presionada la tecla POWER durante al menos 1 segundo; una pulsación corta no lo apaga.}
+\item {Desconecte las derivaciones de ECG, sujetando siempre el conector.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:desmontajespo2}
+\noindent\textbf{Desmontaje de SpO$_2$}\\[0.3em]
+\noindent\textit{De no usar SpO$_2$, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Mantenga presionado el \textit{Release Button} y saque el FingerSim sujetándolo por el extremo de color, sin doblarlo.}
+\item {Desconecte el MSP-2100 del puerto AUX sujetándolo por la parte rígida del conector; nunca tire del cable.}
+\item {Limpie los FingerSim con alcohol isopropílico y guárdelos en su estuche, lejos del sol y entre 0 y 40~°C.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Desconexión y guardado del simulador}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Retire primero el plug de la fuente del jack del simulador y después desconecte el cable de alimentación del tomacorriente de pared.}
+\item {Limpie el equipo con un paño ligeramente humedecido con alcohol y guárdelo junto con sus accesorios.}
+\item {Registre su uso, cualquier daño o pieza faltante en Observaciones en inventario.}
+\end{checklist}
+}
+
+\newpage
+% ---------- MÓDULO DE OXIMETRÍA ----------
+\phantomsection\label{sec:oximetria}
+\seccionbanda{MÓDULO DE OXIMETRÍA: MSP-2100 + FINGERSIM}
+\campoancho{Función}{Simular un dedo con saturación fija (80, 90 o 97\%) y con pulso sincronizado a la frecuencia del simulador, para probar oxímetros de pulso y sus sensores.}
+\campoancho{Principio de operación}{Cada FingerSim contiene un líquido entre dos placas de vidrio que absorbe la luz roja e infrarroja como lo haría la sangre arterial a una saturación determinada; el MSP-2100, alimentado desde el puerto AUX, genera rítmicamente el componente pulsátil que el oxímetro necesita para calcular la SpO$_2$ y la frecuencia de pulso.}
+
+\noindent\textit{Nota: el simulador por sí solo no genera SpO$_2$; se necesita el MSP-2100 con un FingerSim y el sensor del monitor colocado sobre él.}\\[0.6em]
+\noindent\textbf{Identificación de los FingerSim (color de la tapa)}\\[0.3em]
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item {\textbf{Rojo:} 97\% SpO$_2$.}
+\item {\textbf{Azul:} 90\% SpO$_2$.}
+\item {\textbf{Negro:} 80\% SpO$_2$.}
+\end{itemize}
+}
+\vspace{0.8em}
+\filbreak
+% ---------- SpO2: PROBLEMAS FRECUENTES ----------
+\phantomsection\label{sec:problemas}
+\seccionbanda{SpO$_2$: PROBLEMAS FRECUENTES, SOLUCIONES Y RECOMENDACIONES}
+\noindent\textbf{¿El monitor no detecta SpO$_2$ o marca un valor distinto al del FingerSim?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Revise que el FingerSim no esté agrietado, con fuga o vencido.}
+\item {Confirme que el simulador está alimentado con la fuente de 10 VDC; con baterías el módulo no funciona.}
+\item {Verifique que el MSP-2100 esté conectado al puerto AUX y que en SETUP (Output Setup) \textit{SpO$_2$ Output} esté en \textit{Enabled}.}
+\item {Trabaje en modo Normal Sinus Rhythm con una frecuencia de 180 BPM o menos; la salida se apaga en los modos de arritmias y desempeño.}
+\item {Si los valores saltan, revise que el sensor esté bien colocado y que nada lo mueva ni tire del cable.}
+\item {Si el valor es distinto, recuerde que una diferencia pequeña es normal: cada fabricante de oxímetros y cada sensor interpreta la luz de forma ligeramente distinta.}
+\item {Si el FingerSim se trasladó a otro lugar con otras condiciones ambientales, déjelo reposar 1 hora a temperatura ambiente. Fuera de 20 a 25~°C el valor esperado cambia: sube con el calor y baja con el frío (p. ej., el de 80\% marca cerca de 83\% a 32~°C).}
+\item {Si persiste, pruebe con otro sensor u otro oxímetro.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\filbreak
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Usar la fuente de 10 VDC suministrada cuando se trabaje con el MSP-2100.}{Usar el módulo de SpO$_2$ solo con baterías o con un adaptador distinto.}
+\recomendacion{Usar sensores de transmisión de dedo o de pie.}{Usar sensores de reflectancia o de oreja.}
+\recomendacion{Poner \textit{SpO$_2$ Output} en \textit{Disabled} y presionar el \textit{Release Button} para insertar o retirar el FingerSim.}{Meter o sacar el FingerSim a la fuerza sin presionar el botón; se daña.}
+\recomendacion{Manipular los FingerSim con cuidado y sujetarlos por los lados al insertarlos.}{Golpearlos o doblarlos.}
+\recomendacion{Mantener el sensor fijo y el cable sin tensión durante la prueba.}{Sostener o mover el sensor mientras se mide.}
+\recomendacion{Guardar los FingerSim en su estuche lejos del sol.}{Dejarlos expuestos al sol por tiempo prolongado.}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+\advertencia{IMPORTANTE: Los FingerSim contienen vidrio. No use un FingerSim agrietado, con fuga de líquido o con la fecha de calibración vencida.}
+
+\newpage
+% ---------- OBSERVACIONES EN INVENTARIO ----------
+\phantomsection\label{sec:observaciones}
+\seccionbanda{OBSERVACIONES EN INVENTARIO}
+\cajaazul{%
+\begin{itemize}[itemsep=4pt]
+\item {Los FingerSim están vencidos, por lo que no funcionan de manera óptima: la SpO$_2$ que muestra el oxímetro puede no coincidir con el valor indicado en cada FingerSim o simplemente no funcionar.}
+\end{itemize}
+}
+
+% ---------- MANUAL DIGITAL ----------
+\phantomsection\label{sec:manual}
+\seccionbanda{MANUAL DIGITAL}
+\cajaazul{%
+\vspace{0.5em}
+Recursos y videos de entrenamiento: PENDIENTE \\
+
+Manual de operación: \href{https://faq-biomedica.bionovabiomed.workers.dev/assets/documentos/manuales/Simulador\%20de\%20paciente/simulador\%20multiparamentro\%20de\%20paciente\%20manual.pdf}{Manual del simulador de paciente PS-2220 (PDF)} \\
+\vspace{0.5em}
+}
+
+\end{document}

@@ -1,3 +1,11 @@
+% =====================================================================
+%  GUÍA RÁPIDA - ELECTROCARDIÓGRAFO CONTEC 100G
+%  (formato 2026-10-27, actualizado a partir de la guía del PS-2220)
+%  Basada en: Manual de usuario CONTEC ECG100G.
+%  Lo que el laboratorio no haya confirmado se escribe como PENDIENTE.
+%  Las imágenes que no existan se muestran como "Imagen pendiente".
+%  Compilar DOS VECES para que el índice muestre los números de página.
+% =====================================================================
 \documentclass[11pt]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -12,42 +20,96 @@
 \usepackage{array}
 \usepackage{tabularx}
 \usepackage{longtable}
+\usepackage[breakable]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{pifont}
 \usepackage{hyperref}
 \hypersetup{
     colorlinks=true,
     linkcolor=blue,
     urlcolor=blue
 }
-% La tabla de accesorios usa bordes completos intencionalmente.
+
+% Las tablas de accesorios, teclas y recomendaciones usan bordes completos intencionalmente.
 % chktex-file 44
 
+% ---------------------------------------------------------------------
+%  COLORES
+% ---------------------------------------------------------------------
 \definecolor{darkblue}{RGB}{18,52,110}
 \definecolor{lightblue}{RGB}{235,244,251}
+\definecolor{lightgreen}{RGB}{226,240,217}
+\definecolor{lightred}{RGB}{252,228,228}
+\definecolor{darkgreen}{RGB}{31,122,31}
+\definecolor{darkred}{RGB}{192,0,0}
 \definecolor{placeholderline}{RGB}{184,205,211}
 \definecolor{placeholderfill}{RGB}{248,250,249}
 
+% ---------------------------------------------------------------------
+%  ESTRUCTURA
+% ---------------------------------------------------------------------
+% Banda azul de título de sección
 \newcommand{\seccionbanda}[1]{%
   \vspace{0.6em}
   \noindent\colorbox{darkblue}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
     \centering\color{white}\bfseries #1}}\par\vspace{0.6em}
 }
 
+% Fila de dos columnas: texto (55%) + imagen (40%)
 \newcommand{\filacolumnas}[2]{%
   \noindent\begin{tabular}{@{}p{0.55\linewidth}@{\hspace{0.05\linewidth}}>{\centering\arraybackslash}p{0.40\linewidth}@{}}
     #1 & #2
   \end{tabular}\par\vspace{0.8em}
 }
 
+% Campo corto (usar dentro de \begin{datos} ... \end{datos})
+\newcommand{\campo}[2]{%
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr4.4cm-2\fboxsep\relax}{\strut #2}}\\[0.6em]
+}
+\newenvironment{datos}{%
+  \begin{tabular}{@{}p{4cm}p{0.4cm}p{4.4cm}@{}}%
+}{%
+  \end{tabular}%
+}
+
+% Campo de texto largo a todo el ancho (Función, Principio de operación)
+\newcommand{\campoancho}[2]{%
+  \noindent\begin{tabularx}{\linewidth}{@{}p{4cm}p{0.4cm}X@{}}
+  #1 & : & \colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\strut #2\strut}}
+  \end{tabularx}\par\vspace{0.6em}
+}
+
+% Caja azul claro a todo el ancho
+\newcommand{\cajaazul}[1]{%
+  \noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{#1}}\par
+}
+
+% Caja azul claro que puede continuar en la página siguiente
+\newtcolorbox{cajaazuldivisible}{breakable, colback=lightblue, colframe=lightblue,
+  boxrule=0pt, arc=0pt, outer arc=0pt, left=3pt, right=3pt, top=3pt, bottom=3pt,
+  boxsep=0pt, before skip=0pt, after skip=0pt}
+
+% Lista con casillas de verificación
+\newenvironment{checklist}{%
+  \begin{itemize}[label=$\square$, itemsep=4pt]%
+}{%
+  \end{itemize}%
+}
+
+% Marca para lo que falta confirmar
+\newcommand{\pendiente}[1]{\textcolor{darkred}{\textbf{PENDIENTE:} #1}}
+
+% ---------------------------------------------------------------------
+%  IMÁGENES (con respaldo si el archivo no existe)
+% ---------------------------------------------------------------------
 \newcommand{\marcoimg}[1]{%
   \fcolorbox{white}{white}{#1}%
 }
-
 \newcommand{\imagenfaltante}[2]{%
   \fcolorbox{placeholderline}{placeholderfill}{%
-    \parbox[c][#2][c]{#1}{\centering\scriptsize\color{placeholderline}Imagen pendiente}%
+    \parbox[c][#2][c]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}{\centering\scriptsize\color{placeholderline}Imagen pendiente}%
   }%
 }
-
 \newcommand{\imagensegura}[3]{%
   \IfFileExists{#3}{%
     \includegraphics[width=#1,height=#2,keepaspectratio]{#3}%
@@ -55,22 +117,49 @@
     \imagenfaltante{#1}{#2}%
   }%
 }
+\newcommand{\equipoimg}[1]{\imagensegura{4cm}{3cm}{#1}}
+\newcommand{\partesimg}[1]{\imagensegura{7cm}{5cm}{#1}}
+\newcommand{\accesorioimg}[1]{\imagensegura{3cm}{2cm}{#1}}
 
-\newcommand{\equipoimg}[1]{%
-  \imagensegura{4cm}{3cm}{#1}%
+% Fila de la tabla de accesorios: \accesorio{Nombre}{archivo.png}
+\newcommand{\accesorio}[2]{%
+  #1 &
+  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{#2}}}
+  \\ \hline
 }
 
-\newcommand{\partesimg}[1]{%
-  \imagensegura{7cm}{5cm}{#1}%
+% Fila de la tabla de teclas: \tecla{Nombre}{Para qué sirve}
+\newcommand{\tecla}[2]{%
+  \textbf{#1} & #2 \\ \hline
 }
 
-\newcommand{\accesorioimg}[1]{%
-  \imagensegura{3cm}{2cm}{#1}%
+% ---------------------------------------------------------------------
+%  RECOMENDACIONES
+% ---------------------------------------------------------------------
+\newcommand{\ok}{\textcolor{darkgreen}{\ding{51}}}
+\newcommand{\bad}{\textcolor{darkred}{\ding{55}}}
+% Fila de la tabla: \recomendacion{texto CORRECTO}{texto EVITAR}
+\newcommand{\recomendacion}[2]{%
+  \ok\ #1 & \bad\ #2 \\ \hline
+}
+
+% Bloque de advertencia con ícono
+\newcommand{\advertencia}[1]{%
+  \vspace{1.5em}
+  \noindent
+  \begin{minipage}[c]{0.08\linewidth}
+    \centering\textcolor{red}{\Huge\faExclamationTriangle}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[c]{0.90\linewidth}
+    \textbf{\textcolor{red}{#1}}
+  \end{minipage}\par
 }
 
 %\date{28/8/26}
 %\author{Victor Calix}
 
+% =====================================================================
 \begin{document}
 
 \begin{center}
@@ -78,42 +167,74 @@
   \vspace{0.8em}
 \end{center}
 
+% ---------- ÍNDICE ----------
+\cajaazul{%
+\small
+\noindent\textbf{Índice} \textit{(haga clic en una sección para ir a ella)}\\[0.3em]
+\begin{minipage}[t]{0.48\linewidth}
+\noindent{\hyperref[sec:datos]{Datos generales}}\dotfill\pageref{sec:datos}\\
+\noindent{\hyperref[sec:i10]{I-10 Biomed data}}\dotfill\pageref{sec:i10}\\
+\noindent{\hyperref[sec:descripcion]{Descripción del equipo}}\dotfill\pageref{sec:descripcion}\\
+\noindent{\hyperref[sec:partes]{Partes del equipo}}\dotfill\pageref{sec:partes}\\
+\noindent{\hyperref[sec:teclas]{Teclas}}\dotfill\pageref{sec:teclas}\\
+\noindent{\hyperref[sec:accesorios]{Accesorios}}\dotfill\pageref{sec:accesorios}\\
+\noindent{\hyperref[sec:recomendaciones]{Recomendaciones de uso y buenas prácticas}}\dotfill\pageref{sec:recomendaciones}\\
+\noindent{\hyperref[sec:verificacion]{Verificación de elementos}}\dotfill\pageref{sec:verificacion}\\
+\noindent{\hyperref[sec:montaje]{Montaje}}\dotfill\pageref{sec:montaje}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:montajevol]{Montaje con un voluntario}}\dotfill\pageref{sub:montajevol}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:montajesim]{Montaje con el simulador de paciente}}\dotfill\pageref{sub:montajesim}\\
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\noindent{\hyperref[sec:configuracion]{Encendido, configuración y apagado}}\dotfill\pageref{sec:configuracion}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:usovol]{Uso con un voluntario}}\dotfill\pageref{sub:usovol}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:usosim]{Uso con el simulador de paciente}}\dotfill\pageref{sub:usosim}\\
+\noindent{\hyperref[sec:desmontaje]{Desmontaje}}\dotfill\pageref{sec:desmontaje}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:desmontajevol]{Desmontaje con un voluntario}}\dotfill\pageref{sub:desmontajevol}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:limpieza]{Limpieza de electrodos}}\dotfill\pageref{sub:limpieza}\\
+\noindent\hspace*{1em}\textit{\hyperref[sub:desmontajesim]{Desmontaje con el simulador de paciente}}\dotfill\pageref{sub:desmontajesim}\\
+\noindent{\hyperref[sec:problemas]{Problemas frecuentes y soluciones}}\dotfill\pageref{sec:problemas}\\
+\noindent{\hyperref[sec:ubicacion]{Ubicación de los electrodos}}\dotfill\pageref{sec:ubicacion}\\
+\noindent{\hyperref[sec:observaciones]{Observaciones en inventario}}\dotfill\pageref{sec:observaciones}\\
+\noindent{\hyperref[sec:manual]{Manual digital}}\dotfill\pageref{sec:manual}\\
+\end{minipage}
+}
+\vspace{0.6em}
+
 % ---------- DATOS GENERALES ----------
+\phantomsection\label{sec:datos}
 \seccionbanda{DATOS GENERALES}
 \filacolumnas{
-  \begin{tabular}{@{}p{4cm}p{0.4cm}p{6cm}@{}}
-  Nombre del equipo & : & \colorbox{lightblue}{\parbox{6cm}{Electrocardiógrafo}}\\[0.6em]
-  Marca & : & \colorbox{lightblue}{\parbox{6cm}{CONTEC}}\\[0.6em]
-  Modelo & : & \colorbox{lightblue}{\parbox{6cm}{100G}}\\[0.6em]
-  \end{tabular}
+  \begin{datos}
+  \campo{Nombre del equipo}{Electrocardiógrafo}
+  \campo{Marca}{CONTEC}
+  \campo{Modelo}{100G}
+  \end{datos}
 }{
   \marcoimg{\parbox{4cm}{\centering\equipoimg{equipo100G.png}}}
 }
 
 % ---------- I-10 BIOMED DATA ----------
+\phantomsection\label{sec:i10}
 \seccionbanda{I-10 BIOMED DATA}
 \filacolumnas{
-  \begin{tabular}{@{}p{4cm}p{0.4cm}p{6cm}@{}}
-  Ubicación del equipo & : & \colorbox{lightblue}{\parbox{6cm}{Estante \#4}}\\[0.6em]
-  Ubicación de accesorios & : & \colorbox{lightblue}{\parbox{6cm}{Armario A}}\\[0.6em]
-  \end{tabular}
+  \begin{datos}
+  \campo{Número asociado}{1 y 2}
+  \campo{Ubicación del equipo}{Estante \#4}
+  \campo{Ubicación de accesorios}{Armario A}
+  \end{datos}
 }{
   \phantom{x}
 }
+
 % ---------- DESCRIPCIÓN DEL EQUIPO ----------
+\phantomsection\label{sec:descripcion}
 \seccionbanda{DESCRIPCIÓN DEL EQUIPO}
-\filacolumnas{
-  \begin{tabular}{@{}p{4cm}p{0.4cm}p{12.1cm}l@{}}
-  Función & : & \colorbox{lightblue}{\parbox{12.1cm}{ Captura, amplifica, visualiza, analiza y registra señales eléctricas del corazón de hasta 12 derivaciones, en 3 canales simultáneos.}}\\[0.6em] \\
+\campoancho{Función}{Captura, amplifica, visualiza, analiza y registra señales eléctricas del corazón de hasta 12 derivaciones, en 3 canales simultáneos.}
+\campoancho{Principio de operación}{Adquiere señales eléctricas cardíacas mediante electrodos; las señales son amplificadas y convertidas de analógicas a digitales.}
 
-  Principio de operación & : & \colorbox{lightblue}{\parbox{\linewidth}{ Adquiere señales eléctricas cardíacas mediante electrodos; las señales son amplificadas y convertidas de analógicas a digitales.}}\\[0.6em] \\
-  \end{tabular}
-
-}{
-  \phantom{x}
-}
-
+\newpage
 % ---------- PARTES DEL EQUIPO ----------
+\phantomsection\label{sec:partes}
 \seccionbanda{PARTES DEL EQUIPO}
 
 \begin{center}
@@ -121,7 +242,6 @@
 \textit{Vista frontal - Monitor ECG - CONTEC - 100G}
 \end{center}
 
-\newpage
 \vspace{0.8em}
 \begin{multicols}{2}
 \begin{enumerate}[label=\arabic*.,itemsep=2pt]
@@ -131,46 +251,63 @@
 \item Modo
 \item Calibrar
 \item Imprimir
+\item Confirmación/Seleccionar
 \item Dirección arriba
 \item Dirección derecha
-\item Menú del sistema y confirmación
 \item Dirección abajo
 \item Dirección izquierda
 \item Filtro
 \item Velocidad
-\item Ajuste de sensibilidad
+\item Ajuste de ganancia
 \item Encender/Apagar
-\item Pantalla
 \item Impresora
+\item Enchufe para alimentación de CA
+\item Terminal de tierra
+\item Pantalla
+\item Puerto para cable de paciente
 \end{enumerate}
 \end{multicols}
 
+\vspace{0.4em}
+\footnotesize{El puerto USB no se usa en las prácticas: solo sirve para comunicarse con una computadora y actualizar el programa del equipo.}
+\normalsize
+
+% ---------- TECLAS ----------
+\newpage
+\phantomsection\label{sec:teclas}
+\seccionbanda{TECLAS}
+\renewcommand{\arraystretch}{1.4}
+\begin{longtable}{|>{\centering\arraybackslash}p{4.5cm}|>{\raggedright\arraybackslash}p{11.5cm}|}
+\hline
+\rowcolor{lightblue}\textbf{Tecla} & \textbf{Para qué sirve} \\ \hline
+\endhead
+\tecla{ON/OFF}{Enciende y apaga el equipo}
+\tecla{START/STOP}{Abre y cierra el menú principal; también sirve para salir de un submenú.}
+\tecla{SET}{Abre opciones del menú y confirma la opción seleccionada.}
+\tecla{Flechas arriba / abajo}{En el menú, se desplazan entre opciones; en la pantalla de muestreo, cambian la derivación mostrada.}
+\tecla{Flechas izquierda / derecha}{Navegan en el menú, permite navegar entre la lista de opciones de las configuraciones, cambian la derivación mostrada..}
+\tecla{MODE}{Cambia el modo de impresión entre manual y automático.}
+\tecla{1mV}{Muestra en pantalla la señal de calibración de 1~mV, para comprobar la ganancia actual.}
+\tecla{PRINT}{Inicia la impresión; al presionarla de nuevo la detiene.}
+\tecla{SEN}{Cambia la ganancia: 2.5, 5, 10 o 20~mm/mV.}
+\tecla{SPEED}{Cambia la velocidad: 6.25, 12.5, 25 o 50~mm/s.}
+\tecla{FILTER}{Activa o desactiva los filtros: CA (ruido de la red eléctrica), EMG (ruido muscular) y DFT (desviación de la línea de base).}
+\end{longtable}
+\renewcommand{\arraystretch}{1}
+
+\newpage
 % ---------- ACCESORIOS ----------
+\phantomsection\label{sec:accesorios}
 \seccionbanda{ACCESORIOS}
 \renewcommand{\arraystretch}{1.8}
 \begin{longtable}{|p{7.5cm}|>{\centering\arraybackslash}p{5cm}|}
 \hline
-Cable de alimentación de grado médico &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/CableGradoMedico.png}}}
-  \\ \hline
-Cable de tierra &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/CableATierra.png}}}
-  \\ \hline
-Cable de paciente &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/CablePaciente.png}}}
-  \\ \hline
-Electrodos de pinza &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/ElectrodosPinza.png}}}
-  \\ \hline
-Papel de impresión &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/RolloPapelTermico.png}}}
-  \\ \hline
-Electrodos de succión &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/ElectrodosVentosa.png}}}
-  \\ \hline
-Manual &
-  \marcoimg{\parbox{4.5cm}{\centering\accesorioimg{../../Accesorios Generales/ManualUsuario.png}}}
-  \\ \hline
+\accesorio{Cable de alimentación de grado médico}{../../Accesorios Generales/CableGradoMedico.png}
+\accesorio{Cable de tierra}{../../Accesorios Generales/CableATierra.png}
+\accesorio{Cable de paciente}{../../Accesorios Generales/CablePaciente.png}
+\accesorio{Electrodos de pinza}{../../Accesorios Generales/ElectrodosPinza.png}
+\accesorio{Papel de impresión (1 rollo, instalado dentro del equipo)}{../../Accesorios Generales/RolloPapelTermico.png}
+\accesorio{Electrodos de succión (6)}{../../Accesorios Generales/ElectrodosVentosa.png}
 \end{longtable}
 \renewcommand{\arraystretch}{1}
 
@@ -179,46 +316,304 @@ Manual &
 \normalsize
 
 \newpage
+% ---------- RECOMENDACIONES DE USO Y BUENAS PRÁCTICAS ----------
+\phantomsection\label{sec:recomendaciones}
+\seccionbanda{RECOMENDACIONES DE USO Y BUENAS PRÁCTICAS}
+\cajaazul{%
+\begin{itemize}[itemsep=3pt]
+\item {En las prácticas de Bioinstrumentación I, para efectos de demostración, el equipo se conecta a un voluntario. Use el simulador de paciente PS-2220 cuando no haya voluntario.}
+\item {Si la práctica no es parte del laboratorio de Bioinstrumentación I y no tiene autorización previa para conectar a un voluntario, use el simulador de paciente PS-2220.}
+\item {La impresión está limitada a fines demostrativos y solo la realiza el docente.}
+\item {Los electrodos de pinza y de succión solo se usan sobre el voluntario; con el simulador o el analizador, las derivaciones se conectan directamente en sus bornes.}
+\end{itemize}
+}
+\vspace{0.3em}
+
+\renewcommand{\arraystretch}{1.4}
+\noindent\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\cellcolor{lightgreen}\textbf{\textcolor{darkgreen}{CORRECTO}} &
+\cellcolor{lightred}\textbf{\textcolor{darkred}{EVITAR}} \\
+\hline
+\recomendacion{Colocar el equipo en una mesa plana y moverlo con suavidad.}{Golpes, vibraciones o colocar objetos sobre la pantalla.}
+\recomendacion{Presionar las teclas con la yema de los dedos.}{Usar objetos afilados para operar las teclas.}
+\recomendacion{Desenrollar el cable de paciente antes de usarlo.}{Doblar o anudar el cable de paciente.}
+\recomendacion{Usar electrodos del mismo tipo y estado.}{Mezclar electrodos viejos y nuevos, o reutilizables con desechables.}
+\recomendacion{Desconectar los cables sujetando el extremo rígido}{Halar directamente del cable.}
+\recomendacion{Usar papel térmico de 50 mm, guardado en un lugar seco y fresco.}{Papel con cera, grisáceo, o guardado junto a plástico PVC o al sol.}
+\recomendacion{Mantener celulares a más de 30 cm del equipo y sus cables.}{Usarlo junto a equipos de alta potencia (rayos X, ultrasonido).}
+\end{tabularx}
+\renewcommand{\arraystretch}{1}
+
+\advertencia{IMPORTANTE: Conecte el equipo solo a un tomacorriente con tierra de protección. Si no puede garantizar la conexión a tierra, use la batería interna.}
+
+\filbreak
 % ---------- VERIFICACIÓN DE ELEMENTOS ----------
+\phantomsection\label{sec:verificacion}
 \seccionbanda{VERIFICACIÓN DE ELEMENTOS}
-\noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
-\begin{itemize}[label=$\square$, itemsep=4pt]
-\item Equipo en buen estado físico
-\item Cable de paciente en buen estado
-\item Electrodos funcionales y limpios
-\item Gel conductor disponible
-\item Papel térmico instalado
-\item Alimentación eléctrica segura o batería cargada
-\item Derivaciones correctamente identificadas y conectadas
-\end{itemize}
-}}\par
+\cajaazul{%
+\begin{checklist}
+\item {Equipo en buen estado físico}
+\item {Cable de paciente en buen estado}
+\item {Electrodos funcionales y limpios}
+\item {Gel conductor disponible}
+\item {Papel térmico instalado}
+\item {Alimentación eléctrica segura o batería cargada}
+\item {Derivaciones correctamente identificadas y conectadas}
+\item {Cable de alimentación y cable de tierra sin daños}
+\end{checklist}
+}
 
+\vspace{0.8em}
+\filbreak
 % ---------- MONTAJE ----------
+\phantomsection\label{sec:montaje}
 \seccionbanda{MONTAJE}
-\noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
-\begin{itemize}[label=$\square$, itemsep=4pt]
-\item Verificar estado físico del equipo.
-\item Conectar a red eléctrica.
-\item Encender equipo y confirmar autochequeo correcto.
-\item Confirmar en pantalla estado de derivaciones ``NORM''.
-\item Colocar electrodos de extremidades (RA, LA, RL, LL).
-\item Verificar que los electrodos no estén en contacto entre sí.
-\item Colocar electrodos precordiales (V1--V6).
-\end{itemize}
-}}\par
+\phantomsection\label{sub:montajevol}
+\noindent\textit{De no conectar el equipo a un voluntario, omita este recuadro. Si la onda tiene ruido o aparece una ``Lead-OFF'', consulte la sección \textit{\hyperref[sec:problemas]{PROBLEMAS FRECUENTES Y SOLUCIONES}}}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Conecte primero el cable de alimentación al tomacorriente de la pared; si no salta chispa ni se dispara la protección, conecte el otro extremo al electrocardiógrafo.}
+\item {Conecte el cable de tierra al terminal de tierra del electrocardiógrafo y a un punto de tierra.}
+\item {Con el electrocardiógrafo apagado, conecte el cable de paciente a su interfaz en el lateral y asegúrelo con las perillas de fijación.}
+\end{checklist}
+}
+\vspace{0.6em}
+\noindent\textbf{Montaje en paciente}\\[0.3em]
+\noindent\textit{Preparación del voluntario y colocación de electrodos. }\\[0.2em]
+\begin{cajaazuldivisible}
+\begin{checklist}
+\item {Pida al voluntario que se recueste, relajado, y que retire los objetos metálicos que puedan tocar los electrodos. No coloque electrodos sobre heridas.}
+\item {Limpie con alcohol la piel donde irán los electrodos (muñecas, tobillos y pecho) y aplique una pequeña cantidad de gel conductor. }
+\item {En cada extremidad, aplique gel conductor sobre la piel de cada punto donde irá un electrodo. Puede tomar como referencia la Figura 1 de la sección \textit{\hyperref[sec:ubicacion]{Ubicación de los electrodos}}.}
+\item {Coloque los electrodos de pinza en las extremidades (RA, LA, RL, LL) según su etiqueta, sobre la piel donde aplicó el gel. Puede tomar como referencia la Figura 1 de la sección \textit{\hyperref[sec:ubicacion]{Ubicación de los electrodos}}.}
+\item {En el pecho, aplique gel conductor sobre la piel de cada punto donde irá un electrodo (un círculo de unos 25~mm de diámetro) ya que también es necesario se cubra el borde de cada ventosa.  Puede tomar como referencia la Figura 2 de la sección 
+\textit{\hyperref[sec:ubicacion]{Ubicación de los electrodos}}.}
+\item {Pida al voluntario que no hable ni se mueva}
+\item {Coloque los electrodos de succión (V1--V6) apretando la pera de cada uno. Puede tomar como referencia la Figura 2 de la sección \textit{\hyperref[sec:ubicacion]{Ubicación de los electrodos}}.}
+\item {Verifique que los electrodos, y el gel de cada uno, no se toquen entre sí, para evitar un cortocircuito.}
+\item {Con todos los electrodos ya colocados, encienda el electrocardiógrafo manteniendo presionado ON/OFF; 
+(el fabricante recomienda instalar los cables y electrodos con el equipo apagado).}
+\end{checklist}
+\end{cajaazuldivisible}
+\vspace{0.8em}
 
+\filbreak
+\phantomsection\label{sub:montajesim}
+\noindent\textbf{Montaje con el simulador de paciente}\\[0.3em]
+\noindent\textit{Use este recuadro cuando no haya voluntario, o si la práctica no es parte del laboratorio de Bioinstrumentación I y no tiene autorización previa para conectar a un voluntario. \\}
+\cajaazul{%
+\begin{checklist}
+\item {Conecte primero el cable de alimentación al tomacorriente de la pared; si no salta chispa ni se dispara la protección, conecte el otro extremo del electrocardiográfo.}
+\item {Conecte el cable de paciente a su interfaz en el lateral del electrocardiógrafo y asegúrelo con las perillas de fijación.}
+\item {Continúe con el montaje como se indica en la \textit{Guía rápida del PS-2220}.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+% ---------- ENCENDIDO, CONFIGURACIÓN Y APAGADO ----------
+\phantomsection\label{sec:configuracion}
+\seccionbanda{ENCENDIDO, CONFIGURACIÓN Y APAGADO}
+\noindent\textbf{Configuración del equipo (menú principal)}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {La tecla START/STOP abre el menú principal (Nuevo, Sistema, uyueming, Imprime, Aj. hora, Fichero, Sobre).}
+\item {Muévase con las flechas: arriba y abajo entre opciones; izquierda y derecha para entrar y salir de la lista de opciones de cada ajuste. Confirme con SET. ``Nuevo'' abre la pantalla de muestreo para un nuevo paciente.}
+\item {\textbf{Configuraciones útiles}:\\[0.3em]
+  {\small\renewcommand{\arraystretch}{1.3}\setlength{\fboxsep}{0pt}%
+  \colorbox{white}{\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{2cm}|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}X|}
+  \hline
+  \rowcolor{darkblue}\textcolor{white}{\textbf{Opción}} & \textcolor{white}{\textbf{Ajuste}} & \textcolor{white}{\textbf{Qué hace / valor a usar}} \\ \hline
+  uyueming & Filtro CA & 60~Hz (frecuencia de la red eléctrica de Honduras). \\ \cline{2-3}
+   & Filtro EMG & 25 o 35~Hz. \\ \cline{2-3}
+   & Modo Demo & ON: onda de demostración sin conectar electrodos. OFF: toma la señal real. \\ \hline
+  Imprime & Modo de impresión & Manual o Auto. \\ \cline{2-3}
+   & Duración (modo Auto) & 3 a 20~s. \\ \cline{2-3}
+   & Aj. Ganancia & 10~mm/mV (estándar). \\ \cline{2-3}
+   & Aj. Velocidad & 25~mm/s (habitual). \\ \hline
+  Sistema & Entrar Datos & INICIO: pide nombre, edad, sexo y peso antes de imprimir. APAGAR: se omite. \\ \cline{2-3}
+   & Idioma & Cambia el idioma del equipo. \\ \hline
+  \end{tabularx}}}\\[0.3em]
+  {\footnotesize Si le interesa conocer otras configuraciones, es libre de consultar el manual del fabricante.}
+  }
+\item {Para salir de un submenú o cerrar el menú, presione START/STOP.}
+\end{enumerate}
+}
+\vspace{0.8em}
+
+\phantomsection\label{sub:usovol}
+\noindent\textbf{Uso con un voluntario}\\[0.3em]
+\noindent\textit{De no conectar el equipo a un voluntario, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Verifique que Modo Demo (opción \textit{uyueming} del menú) esté en OFF, para que el equipo muestre la señal real.}
+\item {Pida al voluntario que no hable ni se mueva, no toque partes metálicas ni a otras personas.}
+\item {Esperar a que la onda esté estable.}
+\item {Si la onda no aparece después de un tiempo, compruebe que cada electrodo haga buen contacto con la piel.}
+\item {Si va a demostrar la impresión, la realiza el docente.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:usosim}
+\noindent\textbf{Uso con el simulador de paciente}\\[0.3em]
+\noindent\textit{De no usar el simulador de paciente PS-2220, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Verifique que Demo Mode (opción \textit{uyueming} del menú) esté en OFF, para que el equipo muestre la señal del simulador.}
+\item {Seleccione en el simulador el ritmo y la frecuencia cardíaca, como se indica en la \textit{Guía rápida del PS-2220}.}
+\item {Esperar a que la onda esté estable.}
+\item {Compruebe que la frecuencia cardíaca en pantalla coincida con la seleccionada en el simulador.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
 % ---------- DESMONTAJE ----------
+\phantomsection\label{sec:desmontaje}
 \seccionbanda{DESMONTAJE}
-\noindent\colorbox{lightblue}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
-\begin{itemize}[label=$\square$, itemsep=4pt]
-\item Retiro de electrodos.
-\item Desconexión de accesorios.
-\item Limpieza de material reutilizable.
-\item Orden de cables, al enrollarlos, procura seguir la forma de la fibra para evitar quebrarla
-\item Apagar el equipo.
-\item Dejar todo en su lugar.
+\cajaazul{%
+\begin{checklist}
+\item {Detenga cualquier función que el equipo esté ejecutando, como una impresión, y regrese los ajustes a los valores iniciales.}
+\item {Apagar el equipo: mantenga presionado ON/OFF hasta que se apague.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:desmontajevol}
+\noindent\textbf{Desmontaje con un voluntario}\\[0.3em]
+\noindent\textit{De no haber conectado el equipo a un voluntario, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Retire los electrodos de succión apretando la pera de cada uno; no los hale del cable.}
+\item {Retire los electrodos de pinza abriéndolos.}
+\item {Ofrezca al voluntario papel o un paño para retirar el gel de la piel.}
+\item {Limpie los electrodos como se indica en el recuadro \textit{Limpieza de electrodos}.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:limpieza}
+\noindent\textbf{Limpieza de electrodos}\\[0.3em]
+\noindent\textit{De no haber usado los electrodos de pinza o de succión, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Retire el gel conductor de las pinzas y de las ventosas con papel o un paño.}
+\item {Limpie la superficie de contacto de cada electrodo con un paño humedecido con alcohol.}
+\item {No limpie el cable de paciente con alcohol ni lo sumerja; límpielo solo con un paño seco.}
+\item {Deje secar los electrodos antes de guardarlos.}
+\item {Si la superficie de un electrodo está oxidada o decolorada, repórtelo para su reemplazo.}
+\end{checklist}
+}
+\vspace{0.8em}
+
+\filbreak
+\phantomsection\label{sub:desmontajesim}
+\noindent\textbf{Desmontaje con el simulador de paciente}\\[0.3em]
+\noindent\textit{De no usar el simulador de paciente PS-2220, omita este recuadro.}\\[0.2em]
+\cajaazul{%
+\begin{checklist}
+\item {Continúe con el desmontaje como se indica en la \textit{Guía rápida del PS-2220}.}
+
+\end{checklist}
+}
+
+
+\vspace{0.8em}
+
+\filbreak
+\noindent\textbf{Desconexión y guardado del electrocardiógrafo}\\[0.3em]
+\cajaazul{%
+\begin{checklist}
+\item {Si trabajó con el simulador, retire primero el cable de alimentación del equipo y después desconéctelo del tomacorriente de pared; luego retire el cable de tierra.}
+\item {Desconecte el cable de paciente del equipo, aflojando sus perillas de fijación.}
+\item {Al retirar cualquier cable, sujételo siempre por la parte rígida del conector; nunca tire del cable.}
+\item {Si enrolla los cables para guardarlos, hágalo respetando la forma que el cable ya tiene, sin forzarlo ni doblarlo.}
+\item {Limpie el equipo con un paño seco; si se requiere, use un paño ligeramente humedecido con alcohol y deje el equipo completamente seco antes de guardarlo junto con sus accesorios.}
+\item {Registre su uso, cualquier daño o pieza faltante en Observaciones de la bitácora.}
+\end{checklist}
+}
+
+% ---------- PROBLEMAS FRECUENTES ----------
+\phantomsection\label{sec:problemas}
+\seccionbanda{PROBLEMAS FRECUENTES Y SOLUCIONES}
+\noindent\textbf{¿La onda tiene ruido, se desvía o aparece una ''lead-off''?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {Revise en la parte superior de la pantalla qué derivación aparece: en rojo está desconectada y en amarillo está en sobrecarga. En el papel impreso se marcan con ``*'' y ``+'' respectivamente.}
+\item {Inspeccione el cable de paciente: que no esté doblado ni dañado y que esté fijado al equipo con sus perillas.}
+\item {Revise que cada electrodo esté bien sujeto y que los electrodos no se toquen entre sí.}
+\item {Con un voluntario: verifique que la piel esté limpia y con suficiente gel, que esté relajado, que no hable ni se mueva y que no toque partes metálicas ni a otras personas.}
+\item {Revise el cable de tierra y aleje el cable de alimentación del cable de paciente (que no vayan paralelos ni juntos).}
+\item {Aleje teléfonos celulares (al menos 30~cm) y equipos de alta potencia.}
+\item {Si el problema continúa, active el filtro que corresponda con la tecla FILTER: CA para ruido de la red, EMG para ruido muscular (atenúa un poco la onda) o DFT para la desviación de la línea de base.}
+\item {Si aun así no mejora, deje de usar el equipo y repórtelo.}
+\end{enumerate}
+}
+\vspace{0.8em}
+\newpage
+\noindent\textbf{¿El equipo se apagó solo?}\\[0.3em]
+\cajaazul{%
+\begin{enumerate}[itemsep=3pt]
+\item {La batería está casi agotada y el equipo se protege apagándose: conéctelo a la red eléctrica.}
+\item {Si estaba conectado a la red, el voltaje pudo ser demasiado alto; desconecte y repórtelo.}
+\end{enumerate}
+}
+
+% ---------- UBICACIÓN DE LOS ELECTRODOS ----------
+\phantomsection\label{sec:ubicacion}
+\seccionbanda{UBICACIÓN DE LOS ELECTRODOS}
+\begin{center}
+\marcoimg{\parbox{7cm}{\centering\partesimg{ElectrodosExtremidades.png}}}\\[0.3em]
+\textit{Figura 1 - Electrodos de las extremidades}
+\end{center}
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item Los electrodos de las extremidades se colocan en la piel fina de las muñecas y los tobillos.
 \end{itemize}
-}}\par
+}
+\vspace{0.8em}
+
+\begin{center}
+\marcoimg{\parbox{7cm}{\centering\partesimg{ElectrodosPrecordiales.png}}}\\[0.3em]
+\textit{Figura 2 - Electrodos precordiales}
+\end{center}
+\cajaazul{%
+\begin{itemize}[itemsep=2pt]
+\item {\textbf{C1 (V1):} el cuarto espacio intercostal en el margen externo derecho}
+\item {\textbf{C2 (V2):} el cuarto espacio intercostal en el margen externo izquierdo.}
+\item {\textbf{C3 (V3):} entre C2 y C4}
+\item {\textbf{C4 (V4):} la intersección entre la línea media de la clavícula y el quinto espacio intercostal.}
+\item {\textbf{C5 (V5):} la línea axilar anterior izquierda en el mismo plano que la C4.}
+\item {\textbf{C6 (V6):} la línea media axilar izquierda en el mismo plano que el C4}
+\end{itemize}
+}
+\vspace{0.8em}
+
+\filbreak
+
+% ---------- OBSERVACIONES EN INVENTARIO ----------
+\phantomsection\label{sec:observaciones}
+\seccionbanda{OBSERVACIONES EN INVENTARIO}
+\cajaazul{%
+\begin{itemize}[itemsep=4pt]
+\item {Nada reportado}
+\end{itemize}
+}
+
+% ---------- MANUAL DIGITAL ----------
+\phantomsection\label{sec:manual}
+\seccionbanda{MANUAL DIGITAL}
+\cajaazul{%
+\vspace{0.5em}
+Recursos y videos de entrenamiento: \href{https://www.youtube.com/watch?v=UHRXmOU7Hug}{Video de entrenamiento (YouTube)} \\
+
+Manual de operación: \href{https://faq-biomedica.bionovabiomed.workers.dev/assets/documentos/manuales/Electrocardi\%C3\%B3grafo/Electrocardi\%C3\%B3grafo\%20-\%20CONTEC\%20-\%20ECG\%20100G/Manual\%20de\%20usuario\%20-\%20CONTEC\%20-\%20ECG\%20100G.pdf}{Manual de usuario - CONTEC - ECG 100G (PDF)} \\
+\vspace{0.5em}
+}
 
 \end{document}
-

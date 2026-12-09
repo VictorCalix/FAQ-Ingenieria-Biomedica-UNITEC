@@ -6,8 +6,11 @@ const documentsDir = "assets/documentos";
 const guidesDir = path.join(documentsDir, "guias-rapidas");
 const templatePath = path.join(documentsDir, "plantilla-guia-rapida.tex");
 const existingDetailedGuides = new Set([
+  "analizador-de-seguridad-electrica-sa-2010/analizador-de-seguridad-electrica-sa-2010-guia-rapida.tex",
   "ecg100/electrocardiografo-ecg-100g-guia-rapida.tex",
-  "electroencefalografo-mark-iv/electroencefalografo-mark-iv-guia-rapida.tex"
+  "electroencefalografo-mark-iv/electroencefalografo-mark-iv-guia-rapida.tex",
+  "simulador-de-nibp-nibp-1010/simulador-de-nibp-nibp-1010-guia-rapida.tex",
+  "simulador-de-paciente-ps-2220/simulador-de-paciente-ps-2220-guia-rapida.tex"
 ]);
 
 function parseCsv(text) {
