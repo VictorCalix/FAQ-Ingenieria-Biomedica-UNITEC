@@ -18,7 +18,7 @@ El Worker en `worker/index.ts` conserva estas rutas:
 - `POST /api/bitacora/reporte`
 - `POST /api/bitacora/revision`
 
-Todas reenvian datos al webhook de Google Apps Script configurado con las variables de entorno descritas en `BITACORA_SYNC.md`.
+Todas leen y escriben en la base Cloudflare D1 `bitacora-biomedica`. Ver `BITACORA_SYNC.md` y `MAINTENANCE.md`.
 
 ## Build
 

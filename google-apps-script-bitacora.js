@@ -1,4 +1,6 @@
-const WEBHOOK_TOKEN = "BiomedFAQBitacoraDigitalByVictor";
+// RETIRADO (diciembre 2026): la bitácora ahora usa Cloudflare D1. Ver BITACORA_SYNC.md.
+// El token anterior quedó en el historial de Git; si se reactiva, usar uno nuevo.
+const WEBHOOK_TOKEN = "REEMPLAZAR_POR_TOKEN_NUEVO";
 const SPREADSHEET_ID = "1ol9Gx_nSO20OOPGlqvQpkCgXDlCWa082PN5qaj-hZrM";
 const SCRIPT_VERSION = "2026-11-25-review-equipment-history-v8";
 const DEFAULT_BITACORA_SHEET_NAME = "2026Q4";

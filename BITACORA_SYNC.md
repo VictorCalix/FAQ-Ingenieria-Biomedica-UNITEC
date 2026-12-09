@@ -1,117 +1,61 @@
-# Sincronización de Bitácora con Google Sheets
+# Bitácora: almacenamiento y Google Sheets
 
-La bitácora no depende de Google Forms. El formulario envía sus respuestas a
-`/api/bitacora`, y el Worker las reenvía al webhook de Google Apps Script.
+Desde diciembre de 2026 la bitácora, las revisiones, las sugerencias, las
+observaciones generales y el inventario se guardan en **Cloudflare D1**
+(`bitacora-biomedica`, cuenta de Bionova). Ver `MAINTENANCE.md`.
 
-## Variables
+## Google Apps Script (retirado)
 
-Copia `.env.example` a tu configuración real y cambia estos valores:
+`google-apps-script-bitacora.js` era el webhook que guardaba todo en Google
+Sheets. Ya no se usa:
 
-```env
-BITACORA_WEBHOOK_URL=https://script.google.com/macros/s/AKfycbxZue3jhXKwLuAiHBB3g2uH2dIxOc_FpVEDpQBgEJpBPD8Kb_xAm_6_J5iV6uD_maaU/exec
-BITACORA_SHEET_NAME=2026Q4
-SUGERENCIAS_SHEET_NAME=Sugerencias FAQ
-BITACORA_WEBHOOK_TOKEN=BiomedFAQBitacoraDigitalByVictor
-BITACORA_SPREADSHEET_ID=1ol9Gx_nSO20OOPGlqvQpkCgXDlCWa082PN5qaj-hZrM
-BITACORA_REVISION_PASSWORD_HASH=<hash SHA-256 de la contraseña de revisión>
-```
+- El Worker no lo llama (`SHEETS_MIRROR=off` y sin URL ni token configurados).
+- La implementación web del script debe estar **archivada** en Google
+  (Extensiones → Apps Script → Implementar → Administrar implementaciones →
+  Archivar), para que su URL `/exec` deje de responder.
+- El token antiguo aparece en el historial de Git: no reutilizarlo.
 
-La contraseña de revisión no se guarda en el código ni en el navegador. Configura
-`BITACORA_REVISION_PASSWORD_HASH` como secreto del Worker y guarda el mismo valor
-en las propiedades del script de Google Apps Script con la clave
-`BITACORA_REVISION_PASSWORD_HASH`. Para generarlo localmente:
+El archivo se conserva solo como referencia de la lógica anterior.
+
+### Volver a copiar registros a Sheets (no recomendado)
+
+El Worker todavía sabe enviar una copia de cada registro nuevo (sin
+revisiones). Para activarlo, crear una implementación nueva del script con un
+token nuevo y configurar todo como secretos, nunca en `wrangler.jsonc`:
 
 ```bash
-printf '%s' 'TU_CONTRASEÑA' | sha256sum
+npx wrangler secret put BITACORA_WEBHOOK_URL
+npx wrangler secret put BITACORA_WEBHOOK_TOKEN
+npx wrangler secret put BITACORA_SHEET_NAME
+npx wrangler secret put SUGERENCIAS_SHEET_NAME
 ```
 
-Para cambiar la hoja activa cada 11 semanas, cambia solo:
+y cambiar `SHEETS_MIRROR` a `"on"` en `wrangler.jsonc` antes de `npm run deploy`.
 
-```env
-BITACORA_SHEET_NAME=2026Q4
+## Contraseña de Revisión
+
+La contraseña no se guarda en el código ni en el navegador. El Worker compara
+su SHA-256 con el secreto `BITACORA_REVISION_PASSWORD_HASH`. Para cambiarla:
+
+```bash
+printf '%s' 'NUEVA_CONTRASEÑA' | sha256sum
+npx wrangler secret put BITACORA_REVISION_PASSWORD_HASH
 ```
 
-Si la hoja no existe, el Apps Script la crea con encabezados.
+## Otras variables (`wrangler.jsonc`)
 
-## Apps Script
+- `BITACORA_PRIMERA_SEMANA_FECHA`: una fecha (YYYY-MM-DD) dentro de la
+  Semana 1 del periodo; define la numeración de semanas de los reportes.
+- `SUGERENCIAS_BLACKLIST_CUENTAS`: números de cuenta o TH, separados por
+  coma, que no pueden enviar sugerencias.
 
-1. Abre el Google Sheet.
-2. Ve a `Extensiones > Apps Script`.
-3. Pega el contenido de `google-apps-script-bitacora.js`.
-4. Confirma que `WEBHOOK_TOKEN` tenga el mismo valor de `BITACORA_WEBHOOK_TOKEN`.
-5. Ejecuta una vez `setupSheets()` para crear la hoja `2026Q4` y la hoja `Sugerencias FAQ` con sus campos.
-6. Despliega como `Aplicación web`. Si ya existe un despliegue, entra a
-   `Administrar implementaciones`, edita con el lápiz y selecciona
-   `Nueva versión`; guardar el código no actualiza la URL `/exec` por sí solo.
-7. Copia la URL `/exec` en `BITACORA_WEBHOOK_URL`.
+## Respaldos
 
-## Blacklist de Sugerencias
+```bash
+# Copia completa en SQL
+npx wrangler d1 export bitacora-biomedica --remote --output respaldo.sql
 
-La blacklist solo aplica al formulario de sugerencias, no a la bitacora.
-Para bloquear cuentas, edita este arreglo en `google-apps-script-bitacora.js`:
-
-```js
-const SUGERENCIAS_BLACKLIST_CUENTAS = [
-  "12241087",
-  "12109834",
-];
+# Volver a un momento de los últimos 7 días
+npx wrangler d1 time-travel info bitacora-biomedica
+npx wrangler d1 time-travel restore bitacora-biomedica --timestamp=2026-12-07T12:00:00Z
 ```
-
-Despues de cambiarla, actualiza el despliegue del Apps Script con una nueva
-version. Guardar el archivo sin redeploy no actualiza la URL `/exec`.
-
-## Reportes PDF
-
-La pagina `bitacora.html` incluye un boton `Generar reporte PDF`. Ese boton
-usa `/api/bitacora/reporte`, que reenvia al Apps Script estas acciones:
-
-- `listarSemanas`: calcula automaticamente las semanas a partir de la columna
-  `Fecha` de los registros con primera revisión.
-- `listarTrimestres`: ofrece cada trimestre que tenga registros con primera
-  revisión.
-- `obtenerFilas`: devuelve la vista previa de los registros validados de una
-  semana.
-- `generarPdf`: crea un PDF en Drive dentro de la carpeta
-  `Reportes Bitacora Biomedica` y devuelve un enlace.
-
-Despues de pegar cambios en `google-apps-script-bitacora.js`, crea una nueva
-version del despliegue del Apps Script. El reporte no funcionara con una
-version anterior del webhook.
-
-Webhook actual:
-
-```text
-https://script.google.com/macros/s/AKfycbxZue3jhXKwLuAiHBB3g2uH2dIxOc_FpVEDpQBgEJpBPD8Kb_xAm_6_J5iV6uD_maaU/exec
-```
-
-El script está enlazado a este archivo:
-
-```text
-https://docs.google.com/spreadsheets/d/1ol9Gx_nSO20OOPGlqvQpkCgXDlCWa082PN5qaj-hZrM/edit
-```
-
-## Columnas Guardadas
-
-### Bitácora
-
-- Marca temporal
-- Nombre completo
-- Número de cuenta | TH
-- Fecha
-- Correo institucional
-- Hora de inicio
-- Hora de fin
-- Equipo
-- Accesorios
-- Insumos
-- Observaciones
-- Validado por Pasante
-
-### Sugerencias FAQ
-
-- Marca temporal
-- Nombre completo
-- Número de cuenta | TH
-- Correo institucional
-- Número de teléfono
-- Pregunta

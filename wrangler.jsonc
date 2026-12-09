@@ -3,11 +3,18 @@
   "name": "faq-biomedica",
   "main": "worker/index.ts",
   "compatibility_date": "2026-05-22",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bitacora-biomedica",
+      "database_id": "ae0de709-df47-4f95-991e-68eab47e0f15",
+      "migrations_dir": "migrations"
+    }
+  ],
   "vars": {
-    "BITACORA_WEBHOOK_URL": "https://script.google.com/macros/s/AKfycbxZue3jhXKwLuAiHBB3g2uH2dIxOc_FpVEDpQBgEJpBPD8Kb_xAm_6_J5iV6uD_maaU/exec",
-    "BITACORA_WEBHOOK_TOKEN": "BiomedFAQBitacoraDigitalByVictor",
-    "BITACORA_SHEET_NAME": "2026Q4",
-    "SUGERENCIAS_SHEET_NAME": "Sugerencias FAQ"
+    "BITACORA_PRIMERA_SEMANA_FECHA": "2026-07-20",
+    "SUGERENCIAS_BLACKLIST_CUENTAS": "22511204",
+    "SHEETS_MIRROR": "off"
   },
   "assets": {
     "binding": "ASSETS",

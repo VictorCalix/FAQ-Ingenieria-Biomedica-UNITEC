@@ -7,7 +7,6 @@
   <title>Bitácora | Ingeniería Biomédica</title>
   <link rel="icon" type="image/png" href="assets/UT.png">
   <link rel="stylesheet" href="styles.css">
-  <script src="equipment-data.js"></script>
   <style>
     .private-page {
       width: min(760px, calc(100% - 32px));
@@ -367,8 +366,29 @@
       display: inline-flex;
     }
 
-    body.revision-view #open-report-modal,
     body.revision-view #bitacora-form-page {
+      display: none;
+    }
+
+    .revision-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .revision-report-button {
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .revision-report-button:hover,
+    .revision-report-button:focus-visible {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .revision-report-button[hidden] {
       display: none;
     }
 
@@ -686,7 +706,6 @@
         fetchpriority="high"
       >
     </div>
-    <button class="repo-button" id="open-report-modal" type="button">Generar PDF</button>
   </header>
 
   <main class="private-page" id="bitacora-form-page">
@@ -823,7 +842,10 @@
           <h1>Revisión</h1>
           <span>Reservas pendientes de bitácora</span>
         </div>
+        <div class="revision-head-actions">
+          <button class="revision-tag revision-report-button" id="open-report-modal" type="button" hidden>Generar reporte</button>
           <span class="revision-tag" id="revision-count">Cargando…</span>
+        </div>
       </div>
 
       <section class="revision-access" id="revision-access">
@@ -1037,7 +1059,7 @@
 
       <div class="report-actions">
         <button class="submit" id="generate-report-pdf" type="button" disabled>Generar PDF</button>
-        <a class="report-link" id="report-pdf-link" href="#" target="_blank" rel="noopener">Abrir / descargar PDF</a>
+        <a class="report-link" id="report-pdf-link" href="#" target="_blank" rel="noopener">Abrir reporte (imprimir o guardar PDF)</a>
       </div>
     </section>
   </div>
@@ -1097,8 +1119,9 @@ const dateInput = document.querySelector("#log-date");
     let selectedReview = null;
     let activeReviewTab = 1;
     let revisionPassword = "";
-    const equipmentOptions = buildEquipmentOptions(equipmentData.equipment);
-    const equipmentByValue = new Map(equipmentOptions.map(option => [option.value, option.item]));
+    // El inventario se carga desde D1 (GET /api/inventario) en loadInventory().
+    let equipmentOptions = [];
+    let equipmentByValue = new Map();
     const today = new Date();
     const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
       .toISOString()
@@ -1135,16 +1158,13 @@ const dateInput = document.querySelector("#log-date");
       }
     });
 
-    document.querySelector("#open-report-modal").addEventListener("click", () => {
+    const openReportButton = document.querySelector("#open-report-modal");
+    openReportButton.addEventListener("click", () => {
+      if (!revisionPassword) return;
       reportModal.hidden = false;
       document.body.classList.add("modal-open");
       loadReportWeeks();
     });
-    if (window.location.hash === "#report-modal") {
-      reportModal.hidden = false;
-      document.body.classList.add("modal-open");
-      loadReportWeeks();
-    }
     document.querySelector("#close-report-modal").addEventListener("click", closeReportModal);
     reportModal.addEventListener("click", event => {
       if (event.target === reportModal) closeReportModal();
@@ -1185,10 +1205,14 @@ const dateInput = document.querySelector("#log-date");
       const response = await fetch("/api/bitacora/reporte", {
         method: "POST",
         headers: { "content-type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ action, ...data })
+        body: JSON.stringify({ action, password: revisionPassword, ...data })
       });
       const result = await response.json().catch(() => null);
 
+      if (response.status === 401) {
+        closeReportModal();
+        lockRevisionView(result?.error || "Contraseña de revisión inválida.");
+      }
       if (!response.ok || !result?.ok) {
         throw new Error(result?.error || "No se pudo procesar el reporte.");
       }
@@ -1214,12 +1238,15 @@ const dateInput = document.querySelector("#log-date");
     function unlockRevisionView() {
       revisionAccess.hidden = true;
       revisionProtected.hidden = false;
+      openReportButton.hidden = false;
     }
 
     function lockRevisionView(message = "Acceso restringido.") {
       revisionPassword = "";
       revisionAccess.hidden = false;
       revisionProtected.hidden = true;
+      openReportButton.hidden = true;
+      if (!reportModal.hidden) closeReportModal();
       revisionCount.textContent = "Restringido";
       revisionAccessStatus.textContent = message;
       revisionAccessStatus.className = message === "Acceso restringido." ? "revision-status" : "revision-status is-error";
@@ -1718,9 +1745,12 @@ const dateInput = document.querySelector("#log-date");
 
       try {
         const result = await reportRequest("generarPdf", { semana: week, anio: year });
-        reportPdfLink.href = result.url;
+        if (reportPdfLink.href.startsWith("blob:")) URL.revokeObjectURL(reportPdfLink.href);
+        reportPdfLink.href = result.html
+          ? URL.createObjectURL(new Blob([result.html], { type: "text/html;charset=utf-8" }))
+          : result.url;
         reportPdfLink.classList.add("is-visible");
-        setReportStatus(`PDF generado (${result.totalFilas} registro${result.totalFilas === 1 ? "" : "s"}).`, "ok");
+        setReportStatus(`Reporte listo (${result.totalFilas} registro${result.totalFilas === 1 ? "" : "s"}). Ábrelo y usa "Imprimir / Guardar como PDF".`, "ok");
       } catch (error) {
         setReportStatus(error.message, "error");
       } finally {
@@ -2094,19 +2124,50 @@ const dateInput = document.querySelector("#log-date");
       return true;
     }
 
-    document.querySelectorAll(".log-select").forEach(select => {
+    function renderEquipmentMenu(select) {
       const menu = select.querySelector(".select-options");
+      const selected = getSelectedEquipment(select);
+      menu.querySelectorAll("[role=option]").forEach(option => option.remove());
 
       equipmentOptions.forEach(item => {
         const option = document.createElement("button");
         option.type = "button";
         option.role = "option";
         option.dataset.value = item.value;
-        option.setAttribute("aria-selected", "false");
+        option.setAttribute("aria-selected", String(selected.includes(item.value)));
         option.textContent = item.label;
         menu.append(option);
       });
-    });
+    }
+
+    async function loadInventory() {
+      const selects = [...document.querySelectorAll(".log-select")];
+      const setTriggerText = text => selects.forEach(select => {
+        select.querySelector(".select-trigger span").textContent = text;
+      });
+
+      setTriggerText("Cargando equipos…");
+      try {
+        const response = await fetch("/api/inventario", { headers: { accept: "application/json" } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || !Array.isArray(data.equipos)) {
+          throw new Error(data.error || `HTTP ${response.status}`);
+        }
+        equipmentOptions = buildEquipmentOptions(data.equipos);
+        equipmentByValue = new Map(equipmentOptions.map(option => [option.value, option.item]));
+        selects.forEach(select => {
+          renderEquipmentMenu(select);
+          updateSelectedEquipment(select, getSelectedEquipment(select));
+        });
+        // Si ya hay una revisión abierta, refresca las fichas de inventario de sus equipos.
+        if (selectedReview) renderReviewEquipment(selectedReview.equipo);
+      } catch (error) {
+        console.error("No se pudo cargar el inventario:", error);
+        setTriggerText("No se pudo cargar el inventario. Recarga la página.");
+      }
+    }
+
+    loadInventory();
 
     document.querySelectorAll(".log-select").forEach(select => {
       const trigger = select.querySelector(".select-trigger");
@@ -2148,18 +2209,19 @@ const dateInput = document.querySelector("#log-date");
         noOptions.hidden = matches !== 0;
       });
 
-      menu.querySelectorAll("[role=option]").forEach(option => {
-        option.addEventListener("click", event => {
-          event.stopPropagation();
-          const selected = getSelectedEquipment(select);
-          const value = option.dataset.value;
-          const next = selected.includes(value)
-            ? selected.filter(item => item !== value)
-            : [...selected, value];
+      // Delegado: las opciones llegan después, cuando termina loadInventory().
+      menu.addEventListener("click", event => {
+        const option = event.target.closest("[role=option]");
+        if (!option) return;
+        event.stopPropagation();
+        const selected = getSelectedEquipment(select);
+        const value = option.dataset.value;
+        const next = selected.includes(value)
+          ? selected.filter(item => item !== value)
+          : [...selected, value];
 
-          updateSelectedEquipment(select, next);
-          search.focus();
-        });
+        updateSelectedEquipment(select, next);
+        search.focus();
       });
     });
 
@@ -2248,6 +2310,9 @@ const dateInput = document.querySelector("#log-date");
         hora_fin: form.elements.hora_fin.value,
         tipo_actividad: form.elements.tipo_actividad.value,
         equipo: form.elements.equipo.value,
+        // id de cada equipo en la tabla equipos de D1, en el mismo orden que `equipo`.
+        equipo_ids: getSelectedEquipment(form.querySelector(".log-select"))
+          .map(value => equipmentByValue.get(value)?.id || null),
         accesorios: formatSelectedAccessories(form),
         insumos: syncSuppliesField(),
         observaciones: [observations, usageDetailsText].filter(Boolean).join("\n\n")
@@ -2331,7 +2396,7 @@ const dateInput = document.querySelector("#log-date");
           throw new Error("No se pudo guardar la bitácora.");
         }
       } catch (error) {
-        alert("No se pudo sincronizar con la hoja de cálculo. Inténtalo de nuevo.");
+        alert("No se pudo guardar el registro. Inténtalo de nuevo.");
         submitButton.disabled = false;
         submitButton.textContent = "Registrar uso";
         return;
