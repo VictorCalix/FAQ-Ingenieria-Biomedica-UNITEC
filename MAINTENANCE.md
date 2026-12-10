@@ -145,17 +145,34 @@ Rutas actuales:
 
 `listarPendientesRevision` devuelve tres grupos:
 
-- `pendientes`: filas que aún necesitan primera o segunda revisión.
+- `pendientes`: filas que aún necesitan primera o segunda revisión. Cada una
+  trae `equiposInventario`: la ficha de `equipos` de cada equipo usado,
+  obtenida por `bitacora_equipos.equipo_id`.
 - `historialIncidentes`: incidentes extraídos de las observaciones históricas.
 - `historialUsos`: todas las filas donde aparece cada equipo, con fecha,
   responsable, actividad y horario.
 
-La coincidencia se hace por el texto exacto de la opción guardada en `Equipo`.
-Por eso el nombre, modelo, número de unidad e identificador de inventario no
-deben formatearse de forma distinta entre el formulario y el inventario. La
-etiqueta se arma en `buildEquipmentOptions` (`bitacora.html`) a partir de lo
-que devuelve `worker/inventario.ts`; cambiar `equipo`, `modelo`, `unidad` o
-`inventario` de una fila en D1 cambia la etiqueta de los registros nuevos.
+Ambos historiales traen `equipmentId`. La ficha de inventario de la Revisión
+(código FUNDAEMPRESA, serie, ubicación y estado) y los historiales se cruzan
+por `equipo_id`, no por el texto: los registros antiguos usan etiquetas con
+otro formato (`Desfibrilador 1`, `BOMBA DE Infusión 3`) que no coinciden con
+el selector actual. Solo si el registro no tiene enlace se busca el texto
+exacto en el selector (`buildEquipmentOptions`); si tampoco aparece, la
+tarjeta dice "Sin ficha de inventario". Eso pasa con los equipos ambiguos
+(`BOMBA DE Infusión 1`: hay unidad #1 de cinco modelos) o que no están en el
+inventario (televisor, lámpara, texto libre). Para enlazar uno, poner su
+`equipo_id` en `bitacora_equipos`.
+
+## Ortografía de los registros
+
+`scripts/corregir-ortografia-d1.mjs` corrige errores frecuentes (tildes,
+letras cambiadas) en `bitacora`, `bitacora_equipos` y en accesorios y
+observaciones de `equipos`. No cambia la base: escribe
+`NO_SUBIR_A_GITHUB/ortografia-<marca>.sql` (las correcciones, que se aplican
+con `wrangler d1 execute bitacora-biomedica --remote --file …`) y
+`ortografia-<marca>-respaldo.sql` (los valores originales, para deshacer). Si
+no hay nada que corregir no escribe archivos. Para agregar una corrección,
+sumar una regla a `REGLAS`; no incluir nombres de personas.
 
 ## Cambios seguros
 

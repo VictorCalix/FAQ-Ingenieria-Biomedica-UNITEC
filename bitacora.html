@@ -613,6 +613,8 @@
     .review-equipment-card { border: 1px solid #cfe1e4; border-radius: 12px; background: #fff; padding: 10px 12px; }
     .review-equipment-card h3 { margin: 0 0 8px; color: var(--blue); font-size: 13px; line-height: 1.35; }
     .review-equipment-card h3 .equipment-hover { border-bottom-color: #9fb6c9; }
+    .review-equipment-card h3 { margin-bottom: 2px; }
+    .review-equipment-meta { margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
     .review-equipment-section + .review-equipment-section { margin-top: 8px; }
     .review-equipment-section > p { margin: 0 0 4px; color: #465a72; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .review-equipment-section .review-data-list, .review-equipment-section .review-empty-value { font-size: 13px; line-height: 1.45; }
@@ -1362,7 +1364,7 @@ const dateInput = document.querySelector("#log-date");
           <strong>${escapeHtml(row.nombreResponsable || "Sin nombre")}</strong>
           <span>${escapeHtml(row.revisionLabel || "Revisión pendiente")}</span>
           <span>${escapeHtml(row.fechaReserva || "Sin fecha")} · ${escapeHtml(row.horaInicio || "N/A")} a ${escapeHtml(row.horaFin || "N/A")}</span>
-          <span class="equipment-hover" tabindex="0" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(splitReviewEquipment(row.equipo)[0] || ""))}">${escapeHtml(row.equipo || "Sin equipo registrado")}</span>
+          <span class="equipment-hover" tabindex="0" data-tooltip="${escapeHtml(splitReviewEquipment(row.equipo).map(name => `${name}\n${getEquipmentInventorySummary(name, row)}`).join("\n\n"))}">${escapeHtml(row.equipo || "Sin equipo registrado")}</span>
         `;
         button.addEventListener("click", () => selectPendingReview(row.id));
         revisionList.append(button);
@@ -1570,7 +1572,8 @@ const dateInput = document.querySelector("#log-date");
           const answers = usage.byEquipment.get(name);
           return `
             <section class="review-equipment-card">
-              <h3><span class="equipment-hover" role="button" tabindex="0" data-equipment-history="${escapeHtml(name)}" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(name))}">${escapeHtml(name)}</span></h3>
+              <h3><span class="equipment-hover" role="button" tabindex="0" data-equipment-history="${escapeHtml(name)}" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(name, review))}">${escapeHtml(name)}</span></h3>
+              <p class="review-equipment-meta">${escapeHtml(getEquipmentInventorySummary(name, review))}</p>
               <div class="review-equipment-section">
                 <p>Accesorios</p>
                 ${reviewItemList(accessories.byEquipment.get(name), "No se registraron accesorios.")}
@@ -1599,15 +1602,55 @@ const dateInput = document.querySelector("#log-date");
       reviewUsageSummaryField.hidden = !usage.otherGroups.length && !usage.incident;
     }
 
-    function getEquipmentInventoryTooltip(equipmentName) {
+    /**
+     * Ficha de inventario de un equipo de un registro. Primero usa el enlace
+     * guardado en la base (equipo_id), que no depende del formato de la
+     * etiqueta; si no hay, busca la etiqueta en el selector actual.
+     */
+    function getReviewEquipmentInventory(equipmentName, review) {
+      const used = review?.equiposInventario || [];
+      const position = splitReviewEquipment(review?.equipo).indexOf(equipmentName);
+      const linked = used.find(item => item.equipo === equipmentName)
+        || (position >= 0 && used.length === splitReviewEquipment(review?.equipo).length ? used[position] : null);
+      if (linked?.equipoId) {
+        return {
+          linked: true,
+          id: linked.equipoId,
+          name: [linked.nombre, linked.marca, linked.modelo, linked.unidad ? `#${linked.unidad}` : ""].filter(Boolean).join(" "),
+          inventory: linked.inventario,
+          serialNumber: linked.serie,
+          location: linked.ubicacion,
+          status: linked.estado
+        };
+      }
       const item = equipmentByValue.get(equipmentName);
-      if (!item) return "Información de inventario no disponible";
+      if (item) {
+        return { linked: true, id: item.id, name: item.repositoryName || item.name, inventory: item.inventory, serialNumber: item.serialNumber, location: item.location, status: item.status };
+      }
+      return { linked: false };
+    }
+
+    function getEquipmentInventoryTooltip(equipmentName, review) {
+      const info = getReviewEquipmentInventory(equipmentName, review);
+      if (!info.linked) return "Sin ficha de inventario: el registro no indica qué unidad del inventario se usó.";
       return [
-        `Código FUNDAEMPRESA: ${item.inventory || "No registrado"}`,
-        `Ubicación: ${item.location || "No registrada"}`,
-        `Serie: ${item.serialNumber || "No registrada"}`,
-        `Estado: ${item.status || "No registrado"}`
-      ].join("\n");
+        info.name ? `Inventario: ${info.name}` : "",
+        `Código FUNDAEMPRESA: ${info.inventory || "No registrado"}`,
+        `Ubicación: ${info.location || "No registrada"}`,
+        `Serie: ${info.serialNumber || "No registrada"}`,
+        `Estado: ${info.status || "No registrado"}`
+      ].filter(Boolean).join("\n");
+    }
+
+    function getEquipmentInventorySummary(equipmentName, review) {
+      const info = getReviewEquipmentInventory(equipmentName, review);
+      if (!info.linked) return "Sin ficha de inventario";
+      return [
+        info.inventory ? `FUNDAEMPRESA ${info.inventory}` : "Sin código FUNDAEMPRESA",
+        info.serialNumber ? `Serie ${info.serialNumber}` : "",
+        info.location || "",
+        info.status || ""
+      ].filter(Boolean).join(" · ");
     }
 
     // Al tocar un equipo se muestran solo sus historiales.
@@ -1626,8 +1669,14 @@ const dateInput = document.querySelector("#log-date");
 
     function renderEquipmentHistories(value) {
       const equipment = splitReviewEquipment(value);
-      const incidents = equipmentIncidentHistory.filter(item => equipment.includes(item.equipment));
-      const usages = equipmentUsageHistory.filter(item => equipment.includes(item.equipment));
+      // Mismo equipo físico aunque su etiqueta tenga otro formato: se cruza por equipo_id.
+      const ids = new Set(equipment
+        .map(name => getReviewEquipmentInventory(name, selectedReview))
+        .filter(info => info.linked && info.id)
+        .map(info => info.id));
+      const belongs = item => (item.equipmentId && ids.has(item.equipmentId)) || equipment.includes(item.equipment);
+      const incidents = equipmentIncidentHistory.filter(belongs);
+      const usages = equipmentUsageHistory.filter(belongs);
       reviewEquipmentIncidentHistory.innerHTML = incidents.length
         ? incidents.map(item => `<p class="review-history-item"><strong>${escapeHtml(item.problema)}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")}</span></p>`).join("")
         : `<p class="review-empty-value">No hay incidentes registrados para este equipo.</p>`;
