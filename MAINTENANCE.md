@@ -47,6 +47,17 @@ flujo de producción.
   equipo/modelo. Volver a correr `importar-migracion-inicial.mjs` borra y
   reinserta `equipos` sin `unidad`: después habría que reaplicar las
   asignaciones de `migrations/0003_inventario_unidades.sql`.
+- La fuente de los datos del inventario es la hoja "2026 Q4" de
+  `INV_BMD_EQUIPOS.xlsx`: al actualizar `equipos` se toman de ahí marca,
+  modelo, serie, ubicación, estado y accesorios, sin cambiar `id` ni `unidad`.
+- Etiquetas antiguas de la bitácora: el formulario de Google (agosto y
+  septiembre, `BOMBA DE Infusión 3`, `Desfibrilador 1`) y la página de Cesia
+  (`Bomba de Infusión - #10 — …`) numeraban por tipo de equipo, sin importar
+  la marca ni el modelo (Bomba de Infusión 1 a 11). Esa numeración está en la
+  hoja oculta "Numeracion de equipos en prototipo" del mismo Excel y es la que
+  se usa para enlazar esos registros. La columna `unidad` y las etiquetas QR
+  numeran por equipo y modelo (Bomba de Infusión 550T2 #1 a #3), en el mismo
+  orden.
 - Los códigos FUNDAEMPRESA se guardan sin ceros a la izquierda (`18054`, no
   `0000018054`), tanto en `equipos` como en `bitacora_equipos`.
 - `bitacora_equipos.equipo_id` enlaza cada equipo usado con su ficha en
