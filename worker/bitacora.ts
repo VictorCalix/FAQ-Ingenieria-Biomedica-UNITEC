@@ -396,12 +396,25 @@ function mapearEquipoUsado(row: FilaEquipoUsado): Json {
   };
 }
 
+/** Clave que ordena los registros en el tiempo: fecha de reserva y luego marca temporal (ISO). */
+function ordenRegistro(row: Pick<FilaBitacora, "fecha" | "marca_temporal">): string {
+  return `${row.fecha || ""}|${row.marca_temporal || ""}`;
+}
+
 function mapearPendiente(row: FilaBitacora, equipos: Json[] = []): Json {
   const revisionNumber = siguienteRevision(row);
   return {
-    id: row.id,
+    ...mapearRegistro(row, equipos),
     revisionNumber,
     revisionLabel: revisionNumber === 1 ? "Primera revisión" : "Segunda revisión",
+  };
+}
+
+/** Todos los datos de un registro de bitácora, tal como los muestra Revisión. */
+function mapearRegistro(row: FilaBitacora, equipos: Json[] = []): Json {
+  return {
+    id: row.id,
+    orden: ordenRegistro(row),
     marcaTemporal: formatMarcaTemporal(row.marca_temporal),
     nombreResponsable: row.nombre,
     numeroCuenta: row.cuenta,
@@ -421,18 +434,15 @@ function mapearPendiente(row: FilaBitacora, equipos: Json[] = []): Json {
     primeraRevisionEncargado: row.rev1_encargado || "",
     primeraRevisionFecha: row.rev1_fecha || "",
     primeraRevisionObservaciones: normalizeMultilineValue(row.rev1_observaciones),
+    segundaRevisionEncargado: row.rev2_encargado || "",
+    segundaRevisionFecha: row.rev2_fecha || "",
+    segundaRevisionObservaciones: normalizeMultilineValue(row.rev2_observaciones),
   };
 }
 
-interface FilaHistorial {
-  id: string;
-  fecha: string;
-  nombre: string;
-  tipo_actividad: string;
-  hora_inicio: string;
-  hora_fin: string;
-  observaciones: string;
-  equipo: string;
+/** Un registro de bitácora unido a uno de sus equipos (bitacora_equipos). */
+interface FilaHistorial extends FilaBitacora {
+  equipo_usado: string;
   equipo_id: string | null;
 }
 
@@ -450,7 +460,7 @@ async function listarPendientes(env: Env): Promise<Json> {
       ORDER BY be.bitacora_id, be.posicion
     `),
     env.DB.prepare(`
-      SELECT b.id, b.fecha, b.nombre, b.tipo_actividad, b.hora_inicio, b.hora_fin, b.observaciones, e.equipo, e.equipo_id
+      SELECT b.*, e.equipo AS equipo_usado, e.equipo_id
       FROM bitacora b
       JOIN bitacora_equipos e ON e.bitacora_id = b.id
       WHERE b.fecha >= ?
@@ -464,31 +474,41 @@ async function listarPendientes(env: Env): Promise<Json> {
     equiposPorRegistro.get(row.bitacora_id)!.push(mapearEquipoUsado(row));
   }
 
+  // Cada registro va una sola vez, completo, en historialRegistros; cada uso de
+  // un equipo apunta a él por registroId y trae los incidentes de ese equipo.
+  const historialRegistros: Record<string, Json> = {};
   const historialIncidentes: Json[] = [];
   const historialUsos: Json[] = [];
   const problemasPorRegistro = new Map<string, ReturnType<typeof extractEquipmentProblems>>();
 
   for (const row of historial.results as unknown as FilaHistorial[]) {
     const fecha = formatFecha(row.fecha);
+    if (!historialRegistros[row.id]) historialRegistros[row.id] = mapearRegistro(row);
+    if (!problemasPorRegistro.has(row.id)) problemasPorRegistro.set(row.id, extractEquipmentProblems(row.observaciones));
+    const incidentes = (problemasPorRegistro.get(row.id) || [])
+      .filter(problema => !problema.equipment || problema.equipment === row.equipo_usado)
+      .map(problema => problema.text);
+
     historialUsos.push({
-      equipment: row.equipo,
+      registroId: row.id,
+      orden: ordenRegistro(row),
+      equipment: row.equipo_usado,
       equipmentId: row.equipo_id,
       fecha,
       responsable: row.nombre,
       actividad: row.tipo_actividad,
       horario: `${row.hora_inicio} a ${row.hora_fin}`,
+      incidentes,
     });
-
-    if (!problemasPorRegistro.has(row.id)) problemasPorRegistro.set(row.id, extractEquipmentProblems(row.observaciones));
-    for (const problema of problemasPorRegistro.get(row.id) || []) {
-      if (problema.equipment && problema.equipment !== row.equipo) continue;
-      historialIncidentes.push({ equipment: row.equipo, equipmentId: row.equipo_id, fecha, responsable: row.nombre, problema: problema.text });
+    for (const problema of incidentes) {
+      historialIncidentes.push({ registroId: row.id, equipment: row.equipo_usado, equipmentId: row.equipo_id, fecha, responsable: row.nombre, problema });
     }
   }
 
   return {
     ok: true,
     pendientes: (pendientes.results as unknown as FilaBitacora[]).map(row => mapearPendiente(row, equiposPorRegistro.get(row.id))),
+    historialRegistros,
     historialIncidentes,
     historialUsos,
   };
