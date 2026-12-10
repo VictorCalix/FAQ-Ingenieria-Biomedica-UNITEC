@@ -568,7 +568,7 @@
       grid-column: 1 / -1;
     }
 
-    .summary-field span {
+    .summary-field > span {
       display: block;
       margin-bottom: 5px;
       color: #465a72;
@@ -609,6 +609,14 @@
     .equipment-hover::after { content: attr(data-tooltip); position: absolute; z-index: 5; left: 0; bottom: calc(100% + 8px); width: min(300px, 70vw); padding: 9px 11px; border-radius: 9px; background: #193b68; color: #fff; font-size: 11px; font-weight: 400; line-height: 1.45; letter-spacing: 0; opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .15s, transform .15s; white-space: pre-line; }
     .equipment-hover:hover::after, .equipment-hover:focus-visible::after { opacity: 1; transform: translateY(0); }
     .review-incident { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff1ed; color: #9a321d; font-size: 13px; }
+    .review-equipment-cards { display: grid; gap: 10px; }
+    .review-equipment-card { border: 1px solid #cfe1e4; border-radius: 12px; background: #fff; padding: 10px 12px; }
+    .review-equipment-card h3 { margin: 0 0 8px; color: var(--blue); font-size: 13px; line-height: 1.35; }
+    .review-equipment-card h3 .equipment-hover { border-bottom-color: #9fb6c9; }
+    .review-equipment-section + .review-equipment-section { margin-top: 8px; }
+    .review-equipment-section > p { margin: 0 0 4px; color: #465a72; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .review-equipment-section .review-data-list, .review-equipment-section .review-empty-value { font-size: 13px; line-height: 1.45; }
+    .review-equipment-card dl { display: grid; gap: 6px; margin: 0; }
 
     .revision-form {
       display: grid;
@@ -893,25 +901,29 @@
               <span>Horario</span>
               <strong id="review-time"></strong>
             </div>
-            <div class="summary-field">
+            <div class="summary-field wide">
               <span>Actividad</span>
               <strong id="review-activity"></strong>
             </div>
-            <div class="summary-field">
+            <div class="summary-field wide">
+              <span>Equipos utilizados</span>
+              <div class="review-equipment-cards" id="review-equipment-cards"></div>
+            </div>
+            <div class="summary-field wide" id="review-general-accessories-field" hidden>
+              <span>Otros accesorios</span>
+              <div class="review-rich-value" id="review-general-accessories"></div>
+            </div>
+            <div class="summary-field wide" id="review-supplies-field">
               <span>Insumos</span>
               <div class="review-rich-value" id="review-supplies"></div>
             </div>
-            <div class="summary-field wide">
-              <span>Equipo</span>
-              <strong id="review-equipment"></strong>
-            </div>
-            <div class="summary-field wide">
-              <span>Accesorios</span>
-              <div class="review-rich-value" id="review-accessories"></div>
-            </div>
             <div class="summary-field wide" id="review-usage-summary-field" hidden>
-              <span>Detalles y preguntas del uso</span>
+              <span>Laboratorio y hallazgos</span>
               <div class="review-usage-details" id="review-usage-details"></div>
+            </div>
+            <div class="summary-field wide">
+              <span>Observaciones de la reserva</span>
+              <strong id="review-reservation-notes"></strong>
             </div>
             <div class="summary-field wide" id="review-equipment-incident-history-field" hidden>
               <span>Historial de incidentes del equipo</span>
@@ -920,10 +932,6 @@
             <div class="summary-field wide review-usage-history" id="review-equipment-usage-history-field" hidden>
               <span>Ocasiones en las que se utilizó el equipo</span>
               <div class="review-equipment-history" id="review-equipment-usage-history"></div>
-            </div>
-            <div class="summary-field wide">
-              <span>Observaciones de reserva</span>
-              <strong id="review-reservation-notes"></strong>
             </div>
             <div class="summary-field wide" id="first-review-summary" hidden>
               <span>Primera revisión</span>
@@ -1388,12 +1396,9 @@ const dateInput = document.querySelector("#log-date");
       document.querySelector("#review-account").textContent = selectedReview.numeroCuenta || "N/A";
       document.querySelector("#review-date").textContent = selectedReview.fechaReserva || "N/A";
       document.querySelector("#review-time").textContent = `${selectedReview.horaInicio || "N/A"} a ${selectedReview.horaFin || "N/A"}`;
-      document.querySelector("#review-activity").textContent = selectedReview.actividad || "N/A";
-      renderReviewList(document.querySelector("#review-supplies"), selectedReview.insumos, "No se registraron insumos.");
-      renderReviewEquipment(selectedReview.equipo);
-      renderReviewList(document.querySelector("#review-accessories"), selectedReview.accesorios, "No se registraron accesorios.");
-      document.querySelector("#review-reservation-notes").textContent = selectedReview.observacionesReserva || "N/A";
-      renderReviewUsageDetails(selectedReview.observacionesUso);
+      document.querySelector("#review-activity").textContent = displayReviewActivity(selectedReview.actividad);
+      renderReviewDetail(selectedReview);
+      document.querySelector("#review-reservation-notes").textContent = selectedReview.observacionesReserva || "Sin observaciones.";
       renderEquipmentHistories(selectedReview.equipo);
       const firstReviewSummary = document.querySelector("#first-review-summary");
       const firstReviewNotes = [
@@ -1426,11 +1431,172 @@ const dateInput = document.querySelector("#log-date");
       reviewEquipmentNotes.innerHTML = "";
     }
 
-    function splitStoredList(value) {
-      return String(value || "")
-        .split(/\s*(?:;|\n)\s*/)
+    // Valores que equivalen a "no se registró nada".
+    const emptyReviewValue = /^(n\/?a|ningun[oa]s?|sin observaciones|no aplica|-+)\.?$/i;
+
+    function displayReviewActivity(value) {
+      const text = String(value || "").trim();
+      return text && !/^n\/?a$/i.test(text) ? text : "No registrada";
+    }
+
+    /** "a, b (1, 2), c" → ["a", "b (1, 2)", "c"]: no corta dentro de paréntesis o corchetes. */
+    function splitReviewItems(text) {
+      const items = [];
+      let depth = 0;
+      let current = "";
+      for (const char of String(text || "")) {
+        if (char === "(" || char === "[") depth++;
+        if ((char === ")" || char === "]") && depth) depth--;
+        if (char === "," && !depth) {
+          items.push(current);
+          current = "";
+          continue;
+        }
+        current += char;
+      }
+      items.push(current);
+      return items.map(item => item.trim()).filter(item => item && !emptyReviewValue.test(item));
+    }
+
+    /** Equipo del registro al que pertenece la línea "Equipo: …", o null. */
+    function matchReviewEquipment(line, equipment) {
+      const lower = line.toLocaleLowerCase("es");
+      return equipment
+        .filter(name => {
+          const key = name.toLocaleLowerCase("es");
+          return lower === key || lower === `${key}:` || lower.startsWith(`${key}:`);
+        })
+        .sort((a, b) => b.length - a.length)[0] || null;
+    }
+
+    /**
+     * Reparte accesorios o insumos guardados como "Equipo: a, b; Equipo 2: c",
+     * en bloques "Equipo:\na\nb" o como lista simple "a; b" entre los equipos
+     * del registro. Lo que no es de un equipo queda en `general`.
+     */
+    function groupReviewItemsByEquipment(value, equipment) {
+      const byEquipment = new Map(equipment.map(name => [name, []]));
+      const general = [];
+      let blockOwner = null;
+
+      String(value || "").split(/\r?\n|;/).map(line => line.trim()).filter(Boolean).forEach(line => {
+        const owner = matchReviewEquipment(line, equipment);
+        if (owner) {
+          const rest = line.slice(owner.length).replace(/^\s*:\s*/, "");
+          blockOwner = rest ? null : owner;
+          byEquipment.get(owner).push(...splitReviewItems(rest));
+          return;
+        }
+        if (/:$/.test(line) && !/^otr[oa]s?\b/i.test(line)) {
+          blockOwner = null;
+          general.push(...splitReviewItems(line.slice(0, -1)));
+          return;
+        }
+        // "Otros: Otros accesorios: x" → "x".
+        let text = line;
+        while (/^otr[oa]s?(?: accesorios| insumos)?\s*:/i.test(text)) {
+          text = text.replace(/^otr[oa]s?(?: accesorios| insumos)?\s*:\s*/i, "");
+        }
+        (blockOwner ? byEquipment.get(blockOwner) : general).push(...splitReviewItems(text));
+      });
+
+      return { byEquipment, general };
+    }
+
+    /** Agrupa "Detalles del uso:" por equipo; el resto (Laboratorio, General) va aparte. */
+    function parseReviewUsageDetails(observations, equipment) {
+      const text = String(observations || "");
+      const marker = ["Detalles del uso:", "Detalles rápidos del uso:"].find(item => text.includes(item));
+      const byEquipment = new Map(equipment.map(name => [name, []]));
+      const otherGroups = [];
+      let incident = "";
+      if (!marker) return { byEquipment, otherGroups, incident };
+
+      let current = null;
+      text.slice(text.indexOf(marker) + marker.length).split(/\r?\n/).map(line => line.trimEnd()).filter(Boolean).forEach(line => {
+        if (line.startsWith("Hallazgo o incidente:")) {
+          const value = line.slice("Hallazgo o incidente:".length).trim();
+          incident = emptyReviewValue.test(value) ? "" : value;
+          return;
+        }
+        const answer = line.match(/^\s{2}(.+?):\s*(.*)$/);
+        if (answer && current) {
+          current.push({ label: answer[1], value: answer[2] });
+          return;
+        }
+        const title = line.trim().replace(/:\s*$/, "");
+        const owner = matchReviewEquipment(title, equipment);
+        if (owner) {
+          current = byEquipment.get(owner);
+        } else {
+          current = [];
+          otherGroups.push({ title, answers: current });
+        }
+      });
+
+      return { byEquipment, otherGroups, incident };
+    }
+
+    function reviewItemList(items, emptyMessage) {
+      return items.length
+        ? `<ul class="review-data-list">${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
+        : `<span class="review-empty-value">${escapeHtml(emptyMessage)}</span>`;
+    }
+
+    function reviewAnswerList(answers) {
+      return `<dl>${answers.map(answer => `
+        <div class="review-answer${isReviewAlert(answer.label, answer.value) ? " is-alert" : ""}">
+          <dt>${escapeHtml(answer.label)}</dt><dd>${escapeHtml(answer.value || "Sin respuesta")}</dd>
+        </div>
+      `).join("")}</dl>`;
+    }
+
+    function listReviewEquipment(text) {
+      return String(text || "")
+        .split(/\n|\|/)
         .map(item => item.trim())
         .filter(item => item && item.toUpperCase() !== "N/A");
+    }
+
+    function renderReviewDetail(review) {
+      const equipment = listReviewEquipment(review.equipo);
+      const accessories = groupReviewItemsByEquipment(review.accesorios, equipment);
+      const supplies = groupReviewItemsByEquipment(review.insumos, equipment);
+      const usage = parseReviewUsageDetails(review.observacionesUso, equipment);
+
+      document.querySelector("#review-equipment-cards").innerHTML = equipment.length
+        ? equipment.map(name => {
+          const equipmentSupplies = supplies.byEquipment.get(name);
+          const answers = usage.byEquipment.get(name);
+          return `
+            <section class="review-equipment-card">
+              <h3><span class="equipment-hover" role="button" tabindex="0" data-equipment-history="${escapeHtml(name)}" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(name))}">${escapeHtml(name)}</span></h3>
+              <div class="review-equipment-section">
+                <p>Accesorios</p>
+                ${reviewItemList(accessories.byEquipment.get(name), "No se registraron accesorios.")}
+              </div>
+              ${equipmentSupplies.length ? `<div class="review-equipment-section"><p>Insumos</p>${reviewItemList(equipmentSupplies, "")}</div>` : ""}
+              ${answers.length ? `<div class="review-equipment-section"><p>Detalles del uso</p>${reviewAnswerList(answers)}</div>` : ""}
+            </section>
+          `;
+        }).join("")
+        : `<span class="review-empty-value">No se registró equipo.</span>`;
+
+      const generalAccessoriesField = document.querySelector("#review-general-accessories-field");
+      generalAccessoriesField.hidden = !accessories.general.length;
+      document.querySelector("#review-general-accessories").innerHTML = reviewItemList(accessories.general, "");
+
+      const hasEquipmentSupplies = [...supplies.byEquipment.values()].some(items => items.length);
+      document.querySelector("#review-supplies-field").hidden = !supplies.general.length && hasEquipmentSupplies;
+      document.querySelector("#review-supplies").innerHTML = reviewItemList(supplies.general, "No se registraron insumos.");
+
+      reviewUsageDetails.innerHTML = usage.otherGroups.map(group => `
+        <section class="review-usage-card">
+          <h3>${escapeHtml(group.title)}</h3>
+          ${reviewAnswerList(group.answers)}
+        </section>
+      `).join("") + (usage.incident ? `<p class="review-incident"><strong>Hallazgo o incidente:</strong> ${escapeHtml(usage.incident)}</p>` : "");
+      reviewUsageSummaryField.hidden = !usage.otherGroups.length && !usage.incident;
     }
 
     function getEquipmentInventoryTooltip(equipmentName) {
@@ -1444,22 +1610,19 @@ const dateInput = document.querySelector("#log-date");
       ].join("\n");
     }
 
-    function renderReviewEquipment(value) {
-      const items = splitReviewEquipment(value);
-      document.querySelector("#review-equipment").innerHTML = items.length
-        ? items.map(item => `<span class="equipment-hover" role="button" tabindex="0" data-equipment-history="${escapeHtml(item)}" data-tooltip="${escapeHtml(getEquipmentInventoryTooltip(item))}">${escapeHtml(item)}</span>`).join("<br>")
-        : "N/A";
-      document.querySelectorAll("[data-equipment-history]").forEach(element => {
-        const showHistory = () => renderEquipmentHistories(element.dataset.equipmentHistory);
-        element.addEventListener("click", showHistory);
-        element.addEventListener("keydown", event => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            showHistory();
-          }
-        });
-      });
-    }
+    // Al tocar un equipo se muestran solo sus historiales.
+    const reviewEquipmentCards = document.querySelector("#review-equipment-cards");
+    reviewEquipmentCards.addEventListener("click", event => {
+      const element = event.target.closest("[data-equipment-history]");
+      if (element) renderEquipmentHistories(element.dataset.equipmentHistory);
+    });
+    reviewEquipmentCards.addEventListener("keydown", event => {
+      const element = event.target.closest("[data-equipment-history]");
+      if (element && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        renderEquipmentHistories(element.dataset.equipmentHistory);
+      }
+    });
 
     function renderEquipmentHistories(value) {
       const equipment = splitReviewEquipment(value);
@@ -1469,17 +1632,10 @@ const dateInput = document.querySelector("#log-date");
         ? incidents.map(item => `<p class="review-history-item"><strong>${escapeHtml(item.problema)}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")}</span></p>`).join("")
         : `<p class="review-empty-value">No hay incidentes registrados para este equipo.</p>`;
       reviewEquipmentUsageHistory.innerHTML = usages.length
-        ? usages.map(item => `<p class="review-history-item"><strong>${escapeHtml(item.actividad || "Uso registrado")}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")} · ${escapeHtml(item.horario || "Horario no registrado")}</span></p>`).join("")
+        ? usages.map(item => `<p class="review-history-item"><strong>${escapeHtml(/^n\/?a$/i.test(item.actividad || "") ? "Uso registrado" : item.actividad || "Uso registrado")}</strong><span class="review-history-meta">${escapeHtml(item.fecha || "Fecha no registrada")} · ${escapeHtml(item.responsable || "Responsable no registrado")} · ${escapeHtml(item.horario || "Horario no registrado")}</span></p>`).join("")
         : `<p class="review-empty-value">No hay utilizaciones registradas para este equipo.</p>`;
       reviewEquipmentIncidentHistoryField.hidden = false;
       reviewEquipmentUsageHistoryField.hidden = false;
-    }
-
-    function renderReviewList(container, value, emptyMessage) {
-      const items = splitStoredList(value);
-      container.innerHTML = items.length
-        ? `<ul class="review-data-list">${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`
-        : `<span class="review-empty-value">${escapeHtml(emptyMessage)}</span>`;
     }
 
     function isReviewAlert(label, value) {
@@ -1491,55 +1647,6 @@ const dateInput = document.querySelector("#log-date");
       if (question.includes("falla") || question.includes("alarma") || question.includes("incidente") || question.includes("daño")) return answer.startsWith("sí") || answer === "si";
       if (question.includes("funcionó") || question.includes("completos") || question.includes("devolvió") || question.includes("limpio") || question.includes("orden")) return answer === "no" || answer.startsWith("no funcion");
       return false;
-    }
-
-    function renderReviewUsageDetails(observations) {
-      const text = String(observations || "");
-      const marker = ["Detalles del uso:", "Detalles rápidos del uso:"].find(item => text.includes(item)) || "Detalles del uso:";
-      const start = text.indexOf(marker);
-      if (start < 0) {
-        reviewUsageSummaryField.hidden = true;
-        reviewUsageDetails.innerHTML = "";
-        return;
-      }
-
-      const detailText = text.slice(start + marker.length).trim();
-      const lines = detailText.split(/\r?\n/).map(line => line.trimEnd()).filter(Boolean);
-      const groups = [];
-      let current = null;
-      let incident = "";
-
-      lines.forEach(line => {
-        if (line.startsWith("Hallazgo o incidente:")) {
-          incident = line.slice("Hallazgo o incidente:".length).trim();
-          return;
-        }
-        const answer = line.match(/^\s{2}(.+?):\s*(.*)$/);
-        if (answer && current) {
-          current.answers.push({ label: answer[1], value: answer[2] });
-          return;
-        }
-        current = { equipment: line.trim(), answers: [] };
-        groups.push(current);
-      });
-
-      if (!groups.length && !incident) {
-        reviewUsageSummaryField.hidden = true;
-        reviewUsageDetails.innerHTML = "";
-        return;
-      }
-
-      reviewUsageDetails.innerHTML = groups.map(group => `
-        <section class="review-usage-card">
-          <h3>${escapeHtml(group.equipment)}</h3>
-          <dl>${group.answers.map(answer => `
-            <div class="review-answer${isReviewAlert(answer.label, answer.value) ? " is-alert" : ""}">
-              <dt>${escapeHtml(answer.label)}</dt><dd>${escapeHtml(answer.value || "Sin respuesta")}</dd>
-            </div>
-          `).join("")}</dl>
-        </section>
-      `).join("") + (incident ? `<p class="review-incident"><strong>Hallazgo o incidente:</strong> ${escapeHtml(incident)}</p>` : "");
-      reviewUsageSummaryField.hidden = false;
     }
 
     function splitReviewEquipment(text) {
@@ -2001,6 +2108,19 @@ const dateInput = document.querySelector("#log-date");
 
     addSupplyButton.addEventListener("click", () => addSupplyRow());
 
+    /** Bloque de preguntas de "Detalles del uso" (uno por equipo y uno para el laboratorio). */
+    function createUsageBlock(title, prefix, questions) {
+      const block = document.createElement("section");
+      block.className = "usage-equipment";
+      block.innerHTML = `<h3>${escapeHtml(title)}</h3>${questions.map(([id, label, options, alert]) => {
+        const answerKey = `${title}::${id}`;
+        const value = usageAnswers.get(answerKey) || "";
+        const alertValues = Array.isArray(alert) ? alert : [alert || ""];
+        return `<div class="usage-question"><label for="usage-${prefix}-${id}">${escapeHtml(label)}</label><select required id="usage-${prefix}-${id}" data-usage-key="${escapeHtml(answerKey)}" data-usage-alert="${escapeHtml(alertValues.join("|"))}"><option value="">Selecciona…</option>${options.map(option => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select></div>`;
+      }).join("")}`;
+      return block;
+    }
+
     function renderUsageChecks(equipmentNames) {
       const selected = Array.isArray(equipmentNames) ? equipmentNames : [];
       const hasSupplies = document.querySelector("#log-form input[name=insumos]").value.trim().length > 0;
@@ -2028,10 +2148,7 @@ const dateInput = document.querySelector("#log-date");
           ["equipo-alerta", "¿Presentó falla, alarma o mensaje de error?", ["No", "Sí"], "Sí"],
           ["equipo-dano", "¿Notó algún daño físico en el equipo (carcasa, pantalla, perillas o conectores)?", ["No", "Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"], ["Sí, ya estaba antes de usarlo", "Sí, ocurrió durante el uso"]],
           ["equipo-devuelto", "¿Devolvió el equipo y sus accesorios completos a su lugar?", ["Sí", "No"], "No"],
-          ["equipo-entrega", "¿Lo dejó limpio, apagado y desconectado?", ["Sí", "No"], "No"],
-          ["laboratorio-orden", "¿El laboratorio estaba en orden al llegar?", ["Sí", "No"], "No"],
-          ["area-limpia", "¿Dejó el área de trabajo limpia y ordenada?", ["Sí", "No"], "No"],
-          ["incidente", "¿Ocurrió algún incidente durante el uso?", ["No", "Sí"], "Sí"]
+          ["equipo-entrega", "¿Lo dejó limpio, apagado y desconectado?", ["Sí", "No"], "No"]
         ];
         if (selectedAccessories.length) {
           questions.splice(3, 0,
@@ -2045,24 +2162,23 @@ const dateInput = document.querySelector("#log-date");
         }
         if (hasDistilledWater) questions.push(["agua-deposito", "¿Vació el depósito de agua al terminar?", ["Sí", "No", "No aplica"], "No"]);
         if (hasTransducer) questions.push(["transductor-gel", "¿Limpió el gel del transductor al terminar?", ["Sí", "No"], "No"]);
-        if (hasSupplies) questions.push(["insumos-destino", "¿Qué pasó con los sobrantes?", ["Se usó completo", "Devuelto cerrado", "Devuelto abierto", "Desechado", "Quedó en el equipo"], null]);
 
         const didNotTurnOn = usageAnswers.get(`${equipmentName}::equipo-funciono`) === "No lo encendí";
         const questionsToRender = didNotTurnOn
           ? questions.filter(([id]) => !["equipo-alerta", "bateria-inicio", "bateria-final", "agua-deposito", "transductor-gel"].includes(id))
           : questions;
-
-        const block = document.createElement("section");
-        block.className = "usage-equipment";
-        block.innerHTML = `<h3>${escapeHtml(equipmentName)}</h3>${questionsToRender.map(([id, label, options]) => {
-          const answerKey = `${equipmentName}::${id}`;
-          const value = usageAnswers.get(answerKey) || "";
-          const question = questions.find(question => question[0] === id);
-          const alertValues = Array.isArray(question?.[3]) ? question[3] : [question?.[3] || ""];
-          return `<div class="usage-question"><label for="usage-${prefix}-${id}">${escapeHtml(label)}</label><select required id="usage-${prefix}-${id}" data-usage-key="${escapeHtml(answerKey)}" data-usage-alert="${escapeHtml(alertValues.join("|"))}"><option value="">Selecciona…</option>${options.map(option => `<option value="${escapeHtml(option)}"${value === option ? " selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select></div>`;
-        }).join("")}`;
-        usageChecks.append(block);
+        usageChecks.append(createUsageBlock(equipmentName, prefix, questionsToRender));
       });
+
+      // Preguntas del laboratorio y de los insumos: una sola vez por registro,
+      // no por cada equipo. Se guardan en el bloque "Laboratorio:".
+      const labQuestions = [
+        ["laboratorio-orden", "¿El laboratorio estaba en orden al llegar?", ["Sí", "No"], "No"],
+        ["area-limpia", "¿Dejó el área de trabajo limpia y ordenada?", ["Sí", "No"], "No"],
+        ["incidente", "¿Ocurrió algún incidente durante el uso?", ["No", "Sí"], "Sí"]
+      ];
+      if (hasSupplies) labQuestions.push(["insumos-destino", "¿Qué pasó con los sobrantes de los insumos?", ["Se usó completo", "Devuelto cerrado", "Devuelto abierto", "Desechado", "Quedó en el equipo"], null]);
+      usageChecks.append(createUsageBlock("Laboratorio", "laboratorio", labQuestions));
 
       usageChecks.querySelectorAll("select[data-usage-key]").forEach(select => {
         select.addEventListener("change", () => {
@@ -2160,7 +2276,7 @@ const dateInput = document.querySelector("#log-date");
           updateSelectedEquipment(select, getSelectedEquipment(select));
         });
         // Si ya hay una revisión abierta, refresca las fichas de inventario de sus equipos.
-        if (selectedReview) renderReviewEquipment(selectedReview.equipo);
+        if (selectedReview) renderReviewDetail(selectedReview);
       } catch (error) {
         console.error("No se pudo cargar el inventario:", error);
         setTriggerText("No se pudo cargar el inventario. Recarga la página.");

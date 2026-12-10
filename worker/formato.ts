@@ -134,6 +134,9 @@ export function rangoDeSemana(etiqueta: string): { desde: string; hasta: string 
 
 // --------------------------------------------------------------- Incidentes
 
+/** Respuestas que equivalen a "no hubo nada" ("n/a", "ninguno", "sin observaciones"). */
+const SIN_VALOR = /^(n\/?a|ningun[oa]s?|sin observaciones|no aplica|-+)\.?$/i;
+
 export interface Problema {
   equipment: string;
   text: string;
@@ -162,7 +165,7 @@ export function extractEquipmentProblems(value: unknown): Problema[] {
     equipment = line.replace(/:\s*$/, "").trim();
   });
 
-  if (incident) problems.push({ equipment: "", text: `Hallazgo o incidente: ${incident}` });
+  if (incident && !SIN_VALOR.test(incident)) problems.push({ equipment: "", text: `Hallazgo o incidente: ${incident}` });
   return problems;
 }
 
@@ -183,7 +186,8 @@ function isProblemAnswer(label: string, value: string): boolean {
 
 export function extractAdditionalObservations(value: unknown): string {
   return normalizeMultilineValue(value)
-    .replace(/\n*Detalles (?:r[aá]pidos del )?uso:[\s\S]*$/i, "")
+    // "Detalles del uso:" (actual) o "Detalles rápidos del uso:" (versión anterior).
+    .replace(/\n*Detalles (?:r[aá]pidos )?del uso:[\s\S]*$/i, "")
     .trim();
 }
 

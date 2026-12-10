@@ -26,6 +26,13 @@ flujo de producción.
   inventario). Los registros que vienen de la página de Cesia tienen
   `origen = 'pag-cesia'` y `revision_cerrada = 1` (esa página tenía una sola
   revisión), así que no aparecen como pendientes.
+- `migrations/0006_corregir_importados_sheets.sql`: los 45 registros que ya
+  estaban en la hoja 2026Q3 con correo `importado@unitec.edu` tenían los campos
+  corridos una columna (equipos en Tipo de actividad, accesorios en Equipo,
+  insumos en Accesorios y observaciones en Insumos). La migración pone cada dato
+  en su campo y borra 16 duplicados de usos ya revisados (el mismo uso cargado
+  el 25/08 y el 28/08, a veces con la hora corrida 12 h). El respaldo de los
+  borrados está en `NO_SUBIR_A_GITHUB/respaldo-duplicados-0006.sql`.
 - Tabla `equipos` en D1: inventario importado de `INV_BMD_EQUIPOS`, enlazado
   por código FUNDAEMPRESA con `bitacora_equipos.inventario`. Es la fuente del
   selector de equipos de la bitácora y de las fichas de inventario en Revisión
@@ -116,8 +123,14 @@ Rutas actuales:
   cambiar ese separador sin actualizar `worker/formato.ts` y la pantalla de
   Revisión.
 - Las respuestas de uso se almacenan dentro de `Observaciones`, bajo
-  `Detalles del uso:`. La revisión interpreta ese formato para resaltar
-  incidentes y construir el historial.
+  `Detalles del uso:`: un bloque por equipo (`Equipo:` y sus respuestas con
+  dos espacios) y un solo bloque `Laboratorio:` con las preguntas del
+  laboratorio, del incidente y de los sobrantes de insumos. La revisión
+  interpreta ese formato para resaltar incidentes y construir el historial.
+- `Accesorios` se guarda como `Equipo: a, b; Equipo 2: c` con el mismo texto
+  de equipo que el campo `Equipo`. Así la Revisión muestra cada accesorio en
+  la tarjeta de su equipo; lo que no empieza con un equipo del registro se
+  muestra en "Otros accesorios". `Insumos` usa `; ` entre insumos.
 - `No lo encendí` significa demostración voluntaria: no es un incidente y no
   debe activar preguntas de batería, alarmas, agua o transductor.
 - `No funcionó` sí es una incidencia y debe conservar las preguntas de
