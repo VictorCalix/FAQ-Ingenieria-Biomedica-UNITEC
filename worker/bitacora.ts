@@ -3,28 +3,33 @@
 // que bitacora.html no tenga que cambiar.
 
 import {
+  esObservacionGeneral,
   escapeHtml,
   extractAdditionalObservations,
   extractEquipmentProblems,
+  fechaCorta,
   fechaHaceDias,
   formatFecha,
   formatMarcaTemporal,
   hoyHonduras,
+  hoyHondurasIso,
+  leerNotasRevision,
+  leerTrimestres,
   limpiar,
+  lunesDe,
   normalizeMultilineValue,
-  PRIMERA_SEMANA_POR_DEFECTO,
-  rangoDeSemana,
-  semanaDeFecha,
+  SEMANAS_POR_TRIMESTRE,
   separarEquipos,
+  sumarDias,
+  textoNota,
+  tieneNovedad,
+  ubicarEnTrimestre,
 } from "./formato";
 import { enlazarEquipos } from "./inventario";
 import type { Env, ExecutionContext, FilaBitacora } from "./tipos";
 
-const ALL_TRIMESTER_REPORT_VALUE = "__TODO_EL_TRIMESTRE__";
-const ALL_TRIMESTER_REPORT_LABEL = "Todo el trimestre";
-const ALL_YEAR_REPORT_VALUE = "__TODO_EL_ANO__";
-const ALL_YEARS_VALUE = "__TODOS_LOS_ANOS__";
-const QUARTER_PATTERN = /^__TRIMESTRE__:(\d{4}):([1-4])$/;
+/** Período de un reporte: "YYYY-MM-DD|YYYY-MM-DD" (desde|hasta, inclusive). */
+const PERIODO_PATTERN = /^(\d{4}-\d{2}-\d{2})\|(\d{4}-\d{2}-\d{2})$/;
 /** Días hacia atrás que se usan para los historiales de uso e incidentes. */
 const DIAS_HISTORIAL = 365;
 
@@ -53,10 +58,6 @@ function isValidCuenta(value: unknown): boolean {
 function validarIdentidad(cuenta: string, correo: string): void {
   if (!isValidCuenta(cuenta)) throw new ErrorDeUsuario("Ingresa un número de cuenta válido.");
   if (!isValidInstitutionalEmail(correo)) throw new ErrorDeUsuario("Ingresa un correo institucional válido.");
-}
-
-function primeraSemana(env: Env): string {
-  return env.BITACORA_PRIMERA_SEMANA_FECHA || PRIMERA_SEMANA_POR_DEFECTO;
 }
 
 // ------------------------------------------------------ Respaldo en Sheets
@@ -164,7 +165,8 @@ export async function guardarSugerencia(body: Json, env: Env, ctx: ExecutionCont
 
 // ---------------------------------------------------------------- Reportes
 
-const COLUMNAS_REPORTE = "marca_temporal, nombre, fecha, correo, hora_inicio, hora_fin, equipo, accesorios, insumos, observaciones";
+const COLUMNAS_REPORTE = `marca_temporal, nombre, fecha, correo, hora_inicio, hora_fin, equipo, accesorios, insumos, observaciones,
+  rev1_encargado, rev1_observaciones, rev2_encargado, rev2_observaciones`;
 
 interface FilaReporte {
   marcaTemporal: string;
@@ -177,79 +179,164 @@ interface FilaReporte {
   accesorios: string;
   insumos: string;
   observaciones: string;
+  notasRevision: string;
 }
 
-async function fechasRevisadas(env: Env): Promise<string[]> {
-  const { results } = await env.DB.prepare(
-    "SELECT DISTINCT fecha FROM bitacora WHERE rev1_marca_temporal IS NOT NULL",
-  ).all<{ fecha: string }>();
-  return results.map(row => row.fecha).filter(Boolean);
+type FilaPeriodo = Pick<FilaBitacora, "marca_temporal" | "nombre" | "fecha" | "correo" | "hora_inicio" | "hora_fin" | "equipo"
+  | "accesorios" | "insumos" | "observaciones" | "rev1_encargado" | "rev1_observaciones" | "rev2_encargado" | "rev2_observaciones">;
+
+// ------------------------------------------------- Períodos de los reportes
+
+interface OpcionPeriodo {
+  /** "desde|hasta"; vacío en los títulos que no se pueden elegir. */
+  value: string;
+  /** Texto corto que se ve en la lista ("Semana 3 (03/08 - 09/08)"). */
+  nombre: string;
+  /** Texto completo del período; va en el título del PDF. */
+  etiqueta: string;
+  /** 0 = año, 1 = trimestre, 2 = semana. */
+  nivel: number;
+  registros: number;
+  incidentes: number;
 }
 
-async function listarSemanas(env: Env): Promise<string[]> {
-  const semanas = new Map<string, string>();
-  for (const fecha of await fechasRevisadas(env)) {
-    const semana = semanaDeFecha(fecha, primeraSemana(env));
-    if (semana) semanas.set(semana.value, semana.inicio);
-  }
-  return [...semanas].sort((a, b) => a[1].localeCompare(b[1])).map(([value]) => value);
+/** Notas de la primera y segunda revisión que dicen algo más que "Sin novedad". */
+function notasConNovedad(row: Pick<FilaBitacora, "rev1_encargado" | "rev1_observaciones" | "rev2_encargado" | "rev2_observaciones">) {
+  return ([[1, row.rev1_encargado, row.rev1_observaciones], [2, row.rev2_encargado, row.rev2_observaciones]] as const)
+    .flatMap(([numero, encargado, observaciones]) => leerNotasRevision(observaciones)
+      .filter(tieneNovedad)
+      .map(nota => ({ numero, encargado: encargado || "", nota })));
 }
 
-async function listarAnios(env: Env): Promise<string[]> {
+function fuenteRevision(numero: number, encargado: string): string {
+  return `${numero === 1 ? "1ª" : "2ª"} revisión${encargado ? ` (${encargado})` : ""}`;
+}
+
+/**
+ * La revisión marcó el registro como "Reporte inválido" (p. ej. era una prueba):
+ * no cuenta para incidentes.
+ */
+function esReporteInvalido(row: FilaPeriodo): boolean {
+  return notasConNovedad(row).some(({ nota }) => /^reporte inv[aá]lido/i.test(nota.clasificacion));
+}
+
+/** Cuántos incidentes da un registro (lo que reportó el estudiante y las notas de revisión por equipo). */
+function contarIncidentes(row: FilaPeriodo): number {
+  if (esReporteInvalido(row)) return 0;
+  return extractEquipmentProblems(row.observaciones).length
+    + notasConNovedad(row).filter(({ nota }) => !esObservacionGeneral(nota)).length;
+}
+
+/**
+ * Lista de períodos para los reportes, en el orden en que se muestran:
+ *   2026
+ *     Q3 2026
+ *       Semana 1 … Semana 10
+ *     Q4 2026 …
+ * Los trimestres salen de BITACORA_TRIMESTRES (10 semanas cada uno). Registros
+ * en fechas fuera de todo trimestre (vacaciones) van en "Fuera de trimestre".
+ */
+async function listarPeriodos(env: Env): Promise<OpcionPeriodo[]> {
   const { results } = await env.DB.prepare(`
-    SELECT DISTINCT substr(fecha, 1, 4) AS anio FROM bitacora
-    WHERE rev1_marca_temporal IS NOT NULL ORDER BY anio DESC
-  `).all<{ anio: string }>();
-  return results.map(row => row.anio).filter(anio => /^\d{4}$/.test(anio));
+    SELECT ${COLUMNAS_REPORTE} FROM bitacora WHERE rev1_marca_temporal IS NOT NULL
+  `).all<FilaPeriodo>();
+  const trimestres = leerTrimestres(env.BITACORA_TRIMESTRES);
+  const hoy = hoyHondurasIso();
+
+  // Conteos por clave: "anio", "anio|trimestre" y "anio|trimestre|semana".
+  const conteos = new Map<string, { registros: number; incidentes: number }>();
+  const sumar = (clave: string, incidentes: number) => {
+    const actual = conteos.get(clave) || { registros: 0, incidentes: 0 };
+    actual.registros += 1;
+    actual.incidentes += incidentes;
+    conteos.set(clave, actual);
+  };
+  // Semanas (lunes) con registros fuera de trimestre, por año.
+  const fuera = new Map<string, Set<string>>();
+
+  for (const row of results) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.fecha || "")) continue;
+    const incidentes = contarIncidentes(row);
+    const ubicacion = ubicarEnTrimestre(row.fecha, trimestres);
+    const anio = ubicacion ? ubicacion.trimestre.anio : row.fecha.slice(0, 4);
+    sumar(anio, incidentes);
+    if (ubicacion) {
+      const q = `${anio}|Q${ubicacion.trimestre.numero}`;
+      sumar(q, incidentes);
+      sumar(`${q}|${ubicacion.semana}`, incidentes);
+    } else {
+      const lunes = lunesDe(row.fecha)!;
+      sumar(`${anio}|fuera`, incidentes);
+      sumar(`${anio}|fuera|${lunes}`, incidentes);
+      if (!fuera.has(anio)) fuera.set(anio, new Set());
+      fuera.get(anio)!.add(lunes);
+    }
+  }
+
+  const opcion = (value: string, nombre: string, etiqueta: string, nivel: number, clave: string): OpcionPeriodo => ({
+    value, nombre, etiqueta, nivel, ...(conteos.get(clave) || { registros: 0, incidentes: 0 }),
+  });
+
+  const anios = [...new Set([...conteos.keys()].filter(clave => !clave.includes("|")))].sort();
+  const opciones: OpcionPeriodo[] = [];
+  for (const anio of anios) {
+    opciones.push(opcion(`${anio}-01-01|${anio}-12-31`, anio, `Año ${anio}`, 0, anio));
+
+    for (const trimestre of trimestres.filter(item => item.anio === anio)) {
+      const q = `${anio}|Q${trimestre.numero}`;
+      // Un trimestre aparece si tiene registros o si ya empezó.
+      if (!conteos.has(q) && trimestre.inicio > hoy) continue;
+      opciones.push(opcion(`${trimestre.inicio}|${trimestre.fin}`, `Q${trimestre.numero} ${anio}`, `Q${trimestre.numero} ${anio} (${fechaCorta(trimestre.inicio)} - ${fechaCorta(trimestre.fin)})`, 1, q));
+      for (let semana = 1; semana <= SEMANAS_POR_TRIMESTRE; semana++) {
+        const inicio = sumarDias(trimestre.inicio, (semana - 1) * 7);
+        if (inicio > hoy && !conteos.has(`${q}|${semana}`)) break;
+        const fin = sumarDias(inicio, 6);
+        opciones.push(opcion(`${inicio}|${fin}`, `Semana ${semana} (${fechaCorta(inicio)} - ${fechaCorta(fin)})`, `Semana ${semana} Q${trimestre.numero} ${anio} (${fechaCorta(inicio)} - ${fechaCorta(fin)})`, 2, `${q}|${semana}`));
+      }
+    }
+
+    const semanasFuera = [...(fuera.get(anio) || [])].sort();
+    if (semanasFuera.length) {
+      opciones.push({ ...opcion("", `Fuera de trimestre ${anio}`, `Fuera de trimestre ${anio}`, 1, `${anio}|fuera`), value: "" });
+      for (const lunes of semanasFuera) {
+        const fin = sumarDias(lunes, 6);
+        opciones.push(opcion(`${lunes}|${fin}`, `Semana del ${fechaCorta(lunes)} al ${fechaCorta(fin)}`, `Semana del ${fechaCorta(lunes)} al ${fechaCorta(fin)} de ${anio} (fuera de trimestre)`, 2, `${anio}|fuera|${lunes}`));
+      }
+    }
+  }
+  return opciones;
 }
 
-async function listarTrimestres(env: Env): Promise<Json[]> {
-  const trimestres = new Map<string, Json>();
-  for (const fecha of await fechasRevisadas(env)) {
-    const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(fecha);
-    if (!match) continue;
-    const quarter = Math.floor((Number(match[2]) - 1) / 3) + 1;
-    const value = `__TRIMESTRE__:${match[1]}:${quarter}`;
-    trimestres.set(value, { value, label: `Trimestre ${quarter} (${match[1]})`, year: match[1], quarter });
-  }
-  return [...trimestres.values()].sort((a, b) => String(a.value).localeCompare(String(b.value)));
-}
-
-/** Registros con primera revisión dentro del período elegido (semana, trimestre o año). */
-async function consultarPeriodo(env: Env, semana: string, anio: string): Promise<FilaBitacora[]> {
-  const where = ["rev1_marca_temporal IS NOT NULL"];
-  const params: string[] = [];
-
-  if (anio && anio !== ALL_YEARS_VALUE) {
-    if (!/^\d{4}$/.test(anio)) return [];
-    where.push("fecha BETWEEN ? AND ?");
-    params.push(`${anio}-01-01`, `${anio}-12-31`);
-  }
-
-  const quarter = QUARTER_PATTERN.exec(semana);
-  if (semana === ALL_TRIMESTER_REPORT_VALUE || semana === ALL_YEAR_REPORT_VALUE) {
-    // Sin filtro adicional.
-  } else if (quarter) {
-    const primerMes = (Number(quarter[2]) - 1) * 3 + 1;
-    where.push("fecha BETWEEN ? AND ?");
-    params.push(`${quarter[1]}-${String(primerMes).padStart(2, "0")}-01`, `${quarter[1]}-${String(primerMes + 2).padStart(2, "0")}-31`);
-  } else {
-    const rango = rangoDeSemana(semana);
-    if (!rango) return [];
-    where.push("fecha BETWEEN ? AND ?");
-    params.push(rango.desde, rango.hasta);
-  }
+/** Registros con primera revisión dentro del período "desde|hasta". */
+async function consultarPeriodo(env: Env, periodo: string): Promise<FilaPeriodo[]> {
+  const rango = PERIODO_PATTERN.exec(periodo);
+  if (!rango) throw new ErrorDeUsuario("Selecciona un periodo.");
 
   const { results } = await env.DB.prepare(`
     SELECT ${COLUMNAS_REPORTE} FROM bitacora
-    WHERE ${where.join(" AND ")}
+    WHERE rev1_marca_temporal IS NOT NULL AND fecha BETWEEN ? AND ?
     ORDER BY fecha, hora_inicio, marca_temporal
-  `).bind(...params).all<FilaBitacora>();
+  `).bind(rango[1], rango[2]).all<FilaPeriodo>();
   return results;
 }
 
-async function obtenerFilas(env: Env, semana: string, anio: string): Promise<FilaReporte[]> {
-  return (await consultarPeriodo(env, semana, anio)).map(row => ({
+/** Notas de revisión con novedad, agrupadas por revisión, para la columna del reporte. */
+function resumenNotasRevision(row: FilaPeriodo): string {
+  const grupos = new Map<string, string[]>();
+  for (const { numero, encargado, nota } of notasConNovedad(row)) {
+    const fuente = fuenteRevision(numero, encargado);
+    if (!grupos.has(fuente)) grupos.set(fuente, []);
+    // "Reporte inválido" se repite en todos los bloques: basta con una línea.
+    const linea = /^reporte inv[aá]lido/i.test(nota.clasificacion) ? textoNota(nota) : `${nota.titulo}: ${textoNota(nota)}`;
+    if (!grupos.get(fuente)!.includes(linea)) grupos.get(fuente)!.push(linea);
+  }
+  return grupos.size
+    ? [...grupos].map(([fuente, notas]) => `${fuente}:\n${notas.join("\n")}`).join("\n\n")
+    : "Sin novedades";
+}
+
+async function obtenerFilas(env: Env, periodo: string): Promise<FilaReporte[]> {
+  return (await consultarPeriodo(env, periodo)).map(row => ({
     marcaTemporal: formatMarcaTemporal(row.marca_temporal),
     nombre: row.nombre,
     fecha: formatFecha(row.fecha),
@@ -260,6 +347,7 @@ async function obtenerFilas(env: Env, semana: string, anio: string): Promise<Fil
     accesorios: row.accesorios,
     insumos: row.insumos,
     observaciones: row.observaciones,
+    notasRevision: resumenNotasRevision(row),
   }));
 }
 
@@ -269,30 +357,39 @@ interface FilaIncidente {
   horaFin: string;
   equipo: string;
   problema: string;
+  /** Quién lo reportó: el estudiante en la bitácora o el encargado en una revisión. */
+  fuente: string;
   nombre: string;
   correo: string;
 }
 
 /**
- * Una fila por problema reportado (no por uso): respuestas de "Detalles del uso"
- * que indican falla, daño, faltante, etc., y el hallazgo o incidente descrito.
+ * Una fila por problema (no por uso):
+ *  - lo que reportó el estudiante en "Detalles del uso" (fallas, daños, faltantes…)
+ *    y el hallazgo o incidente que describió;
+ *  - cada nota de la 1ª o 2ª revisión sobre un equipo, el laboratorio o los insumos
+ *    que no sea "Sin novedad" / "Sin observaciones".
  */
-async function obtenerIncidentes(env: Env, semana: string, anio: string): Promise<FilaIncidente[]> {
+async function obtenerIncidentes(env: Env, periodo: string): Promise<FilaIncidente[]> {
   const filas: FilaIncidente[] = [];
-  for (const row of await consultarPeriodo(env, semana, anio)) {
+  for (const row of await consultarPeriodo(env, periodo)) {
+    if (esReporteInvalido(row)) continue;
+    const base = {
+      fecha: formatFecha(row.fecha),
+      horaInicio: row.hora_inicio,
+      horaFin: row.hora_fin,
+      nombre: row.nombre,
+      correo: row.correo,
+    };
     const equipos = separarEquipos(row.equipo);
     for (const problema of extractEquipmentProblems(row.observaciones)) {
       // El hallazgo general no pertenece a un equipo; si la reserva tuvo uno solo, es de ese.
       const equipo = problema.equipment || (equipos.length === 1 ? equipos[0] : "General");
-      filas.push({
-        fecha: formatFecha(row.fecha),
-        horaInicio: row.hora_inicio,
-        horaFin: row.hora_fin,
-        equipo,
-        problema: problema.text,
-        nombre: row.nombre,
-        correo: row.correo,
-      });
+      filas.push({ ...base, equipo, problema: problema.text, fuente: "Bitácora (estudiante)" });
+    }
+    for (const { numero, encargado, nota } of notasConNovedad(row)) {
+      if (esObservacionGeneral(nota)) continue;
+      filas.push({ ...base, equipo: nota.titulo, problema: textoNota(nota), fuente: fuenteRevision(numero, encargado) });
     }
   }
   return filas;
@@ -312,6 +409,7 @@ function construirIncidentesHtml(etiqueta: string, filas: FilaIncidente[]): stri
       <td>${escapeHtml(`${fila.horaInicio} a ${fila.horaFin}`)}</td>
       <td>${escapeHtml(fila.equipo)}</td>
       <td>${escapeHtml(fila.problema)}</td>
+      <td>${escapeHtml(fila.fuente)}</td>
       <td>${escapeHtml(fila.nombre)}</td>
       <td>${escapeHtml(fila.correo)}</td>
     </tr>`).join("");
@@ -354,7 +452,8 @@ function construirIncidentesHtml(etiqueta: string, filas: FilaIncidente[]): stri
         <th>Horario</th>
         <th>Equipo</th>
         <th>Problema</th>
-        <th>Responsable</th>
+        <th>Reportado en</th>
+        <th>Responsable de la reserva</th>
         <th>Correo institucional</th>
       </tr>
     </thead>
@@ -364,13 +463,11 @@ function construirIncidentesHtml(etiqueta: string, filas: FilaIncidente[]): stri
 </html>`;
 }
 
-function etiquetaReporte(semana: string, anio: string): string {
-  const quarter = QUARTER_PATTERN.exec(semana);
-  const anioTexto = anio && anio !== ALL_YEARS_VALUE ? ` ${anio}` : "";
-  if (quarter) return `Trimestre ${quarter[2]} (${quarter[1]})`;
-  if (semana === ALL_YEAR_REPORT_VALUE) return `Todo el año${anioTexto}`;
-  if (semana === ALL_TRIMESTER_REPORT_VALUE) return `${ALL_TRIMESTER_REPORT_LABEL}${anioTexto}`;
-  return semana;
+/** Título del período para el PDF: la etiqueta elegida o, si no viene, las fechas. */
+function etiquetaReporte(periodo: string, etiqueta: string): string {
+  if (etiqueta) return etiqueta;
+  const rango = PERIODO_PATTERN.exec(periodo);
+  return rango ? `Del ${formatFecha(rango[1])} al ${formatFecha(rango[2])}` : periodo;
 }
 
 function construirReporteHtml(etiqueta: string, filas: FilaReporte[]): string {
@@ -386,6 +483,7 @@ function construirReporteHtml(etiqueta: string, filas: FilaReporte[]): string {
       <td>${escapeHtml(fila.accesorios)}</td>
       <td>${escapeHtml(fila.insumos)}</td>
       <td>${escapeHtml(fila.observaciones)}</td>
+      <td>${escapeHtml(fila.notasRevision)}</td>
     </tr>`).join("");
 
   return `<!doctype html>
@@ -424,6 +522,7 @@ function construirReporteHtml(etiqueta: string, filas: FilaReporte[]): string {
         <th>Accesorios</th>
         <th>Insumos</th>
         <th>Observaciones</th>
+        <th>Notas de revisión</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -432,41 +531,34 @@ function construirReporteHtml(etiqueta: string, filas: FilaReporte[]): string {
 </html>`;
 }
 
-const ACCIONES_REPORTE = new Set(["listarSemanas", "listarAnios", "listarTrimestres", "obtenerFilas", "generarPdf"]);
+const ACCIONES_REPORTE = new Set(["listarPeriodos", "obtenerFilas", "generarPdf"]);
 
-/** Los reportes muestran nombres y correos: exigen la contraseña de Revisión. */
+/**
+ * Los reportes muestran nombres y correos: exigen la contraseña de Revisión.
+ * tipo "incidentes": una fila por problema en vez de una por registro.
+ */
 export async function accionReporte(body: Json, env: Env): Promise<Json> {
   const action = String(body.action || "");
-  const semana = String(body.semana || "");
-  const anio = String(body.anio || "");
+  const periodo = String(body.periodo || "");
+  const etiqueta = etiquetaReporte(periodo, limpiar(body.etiqueta, 120));
   const incidentes = body.tipo === "incidentes";
   if (!ACCIONES_REPORTE.has(action)) throw new ErrorDeUsuario("Acción de reporte inválida.");
   await verificarContrasena(String(body.password || "").trim(), env);
 
-  if (incidentes && action === "obtenerFilas") {
-    return { ok: true, filas: await obtenerIncidentes(env, semana, anio) };
-  }
-  if (incidentes && action === "generarPdf") {
-    if (!semana) throw new ErrorDeUsuario("Selecciona un periodo.");
-    const filas = await obtenerIncidentes(env, semana, anio);
-    if (!filas.length) throw new ErrorDeUsuario("No hay incidentes reportados en ese periodo.");
-    return { ok: true, result: "ok", totalFilas: filas.length, html: construirIncidentesHtml(etiquetaReporte(semana, anio), filas) };
-  }
-
   switch (action) {
-    case "listarSemanas":
-      return { ok: true, semanas: await listarSemanas(env) };
-    case "listarAnios":
-      return { ok: true, anios: await listarAnios(env) };
-    case "listarTrimestres":
-      return { ok: true, trimestres: await listarTrimestres(env) };
+    case "listarPeriodos":
+      return { ok: true, periodos: await listarPeriodos(env) };
     case "obtenerFilas":
-      return { ok: true, filas: await obtenerFilas(env, semana, anio) };
+      return { ok: true, filas: incidentes ? await obtenerIncidentes(env, periodo) : await obtenerFilas(env, periodo) };
     case "generarPdf": {
-      if (!semana) throw new ErrorDeUsuario("Selecciona un periodo.");
-      const filas = await obtenerFilas(env, semana, anio);
+      if (incidentes) {
+        const filas = await obtenerIncidentes(env, periodo);
+        if (!filas.length) throw new ErrorDeUsuario("No hay incidentes reportados en ese periodo.");
+        return { ok: true, result: "ok", totalFilas: filas.length, html: construirIncidentesHtml(etiqueta, filas) };
+      }
+      const filas = await obtenerFilas(env, periodo);
       if (!filas.length) throw new ErrorDeUsuario("No hay filas con primera revisión para ese periodo.");
-      return { ok: true, result: "ok", totalFilas: filas.length, html: construirReporteHtml(etiquetaReporte(semana, anio), filas) };
+      return { ok: true, result: "ok", totalFilas: filas.length, html: construirReporteHtml(etiqueta, filas) };
     }
     default:
       throw new ErrorDeUsuario("Acción de reporte inválida.");

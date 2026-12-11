@@ -44,8 +44,13 @@ npx wrangler secret put BITACORA_REVISION_PASSWORD_HASH
 
 ## Otras variables (`wrangler.jsonc`)
 
-- `BITACORA_PRIMERA_SEMANA_FECHA`: una fecha (YYYY-MM-DD) dentro de la
-  Semana 1 del periodo; define la numeración de semanas de los reportes.
+- `BITACORA_TRIMESTRES`: inicio de cada trimestre, `AAAA-QN=AAAA-MM-DD`
+  separados por coma (`2026-Q3=2026-07-20, 2026-Q4=2026-10-12`). Cada
+  trimestre tiene 10 semanas desde el lunes de esa fecha; los reportes e
+  incidentes se listan por año, trimestre y Semana 1-10. **Al empezar cada
+  trimestre nuevo hay que agregar su fecha** y volver a publicar
+  (`npm run deploy`). Lo que caiga fuera de todo trimestre aparece como
+  "Fuera de trimestre".
 - `SUGERENCIAS_BLACKLIST_CUENTAS`: números de cuenta o TH, separados por
   coma, que no pueden enviar sugerencias.
 

@@ -333,6 +333,21 @@
       white-space: nowrap;
     }
 
+    .report-table td.report-cell-wide {
+      min-width: 240px;
+      max-width: 360px;
+      white-space: pre-line;
+    }
+
+    #report-period option.report-period-year {
+      font-weight: 700;
+    }
+
+    #report-period option.report-period-quarter {
+      font-weight: 700;
+      color: var(--blue);
+    }
+
     .report-table th {
       position: sticky;
       top: 0;
@@ -1063,19 +1078,13 @@
     <section class="panel report-panel" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <button class="close" id="close-report-modal" type="button" aria-label="Cerrar">×</button>
       <h2 id="report-title">Reporte de bitácora</h2>
-      <p class="intro" id="report-intro">Selecciona una semana, un trimestre o un año a partir de las fechas de registros con primera revisión.</p>
+      <p class="intro" id="report-intro">Selecciona un año, un trimestre o una semana. Solo se incluyen registros con primera revisión.</p>
 
       <div class="report-controls">
         <label>
-          Año
-          <select id="report-year">
-            <option value="">Cargando años…</option>
-          </select>
-        </label>
-        <label>
-          Semana o período
-          <select id="report-week">
-            <option value="">Cargando semanas…</option>
+          Período
+          <select id="report-period">
+            <option value="">Cargando períodos…</option>
           </select>
         </label>
         <span class="report-status" id="report-status">Selecciona un período.</span>
@@ -1114,17 +1123,15 @@ const dateInput = document.querySelector("#log-date");
     const reportModal = document.querySelector("#report-modal");
     const suppliesList = document.querySelector("#supplies-list");
     const addSupplyButton = document.querySelector("#add-supply");
-    const reportWeekSelect = document.querySelector("#report-week");
-    const reportYearSelect = document.querySelector("#report-year");
+    const reportPeriodSelect = document.querySelector("#report-period");
     const reportStatus = document.querySelector("#report-status");
     const reportPreview = document.querySelector("#report-preview");
     const reportPreviewBody = document.querySelector("#report-preview-body");
     const reportPreviewCount = document.querySelector("#report-preview-count");
     const generateReportButton = document.querySelector("#generate-report-pdf");
     const reportPdfLink = document.querySelector("#report-pdf-link");
-    const allTrimesterReportValue = "__TODO_EL_TRIMESTRE__";
-    const allYearsReportValue = "__TODOS_LOS_ANOS__";
-    const allYearReportValue = "__TODO_EL_ANO__";
+    // Períodos del servidor: { value: "desde|hasta", nombre, etiqueta, nivel, registros, incidentes }.
+    let reportPeriods = [];
     const revisionList = document.querySelector("#revision-list");
     const revisionEmpty = document.querySelector("#revision-empty");
     const revisionCount = document.querySelector("#revision-count");
@@ -1198,17 +1205,21 @@ const dateInput = document.querySelector("#log-date");
     const reportModes = {
       uso: {
         title: "Reporte de bitácora",
-        intro: "Selecciona una semana, un trimestre o un año a partir de las fechas de registros con primera revisión.",
-        columns: ["Nombre", "Fecha", "Correo", "Hora de inicio", "Hora de fin", "Equipo", "Accesorios", "Insumos", "Observaciones"],
-        cells: row => [row.nombre, row.fecha, row.correo, row.horaInicio, row.horaFin, row.equipo, row.accesorios, row.insumos, row.observaciones],
+        intro: "Selecciona un año, un trimestre o una semana. Solo se incluyen registros con primera revisión.",
+        columns: ["Nombre", "Fecha", "Correo", "Hora de inicio", "Hora de fin", "Equipo", "Accesorios", "Insumos", "Observaciones", "Notas de revisión"],
+        cells: row => [row.nombre, row.fecha, row.correo, row.horaInicio, row.horaFin, row.equipo, row.accesorios, row.insumos, row.observaciones, row.notasRevision],
+        wide: [9],
+        periodCount: period => period.registros,
         empty: "No hay registros con primera revisión para ese período.",
         count: total => `${total} registro${total === 1 ? "" : "s"} con primera revisión`
       },
       incidentes: {
         title: "Reporte de incidentes",
-        intro: "Solo los problemas reportados (fallas, daños, faltantes, alarmas y hallazgos) en registros con primera revisión, uno por fila.",
-        columns: ["Fecha", "Horario", "Equipo", "Problema", "Responsable", "Correo"],
-        cells: row => [row.fecha, `${row.horaInicio || "N/A"} a ${row.horaFin || "N/A"}`, row.equipo, row.problema, row.nombre, row.correo],
+        intro: "Solo los problemas, uno por fila: lo que reportó el estudiante (fallas, daños, faltantes, alarmas, hallazgos) y las notas que dejó el encargado en la 1ª o 2ª revisión. Solo registros con primera revisión.",
+        columns: ["Fecha", "Horario", "Equipo", "Problema", "Reportado en", "Responsable", "Correo"],
+        cells: row => [row.fecha, `${row.horaInicio || "N/A"} a ${row.horaFin || "N/A"}`, row.equipo, row.problema, row.fuente, row.nombre, row.correo],
+        wide: [3],
+        periodCount: period => period.incidentes,
         empty: "No hay incidentes reportados en ese período.",
         count: total => `${total} incidente${total === 1 ? "" : "s"}`
       }
@@ -2015,71 +2026,70 @@ const dateInput = document.querySelector("#log-date");
       }
     });
 
+    /** Texto de una opción: sangría por nivel (año, trimestre, semana) y conteo según el modo. */
+    function reportPeriodText(period) {
+      const config = reportModes[reportMode];
+      const indent = "    ".repeat(period.nivel);
+      const total = config.periodCount(period);
+      const unit = reportMode === "incidentes" ? ["incidente", "incidentes"] : ["registro", "registros"];
+      const count = total ? `${total} ${total === 1 ? unit[0] : unit[1]}` : `sin ${unit[1]}`;
+      return `${indent}${period.nombre} · ${count}`;
+    }
+
+    function selectedReportPeriod() {
+      return reportPeriods.find(period => period.value && period.value === reportPeriodSelect.value) || null;
+    }
+
     async function loadReportWeeks() {
-      reportWeekSelect.innerHTML = '<option value="">Cargando semanas…</option>';
-      reportYearSelect.innerHTML = '<option value="">Cargando años…</option>';
-      reportWeekSelect.disabled = true;
-      reportYearSelect.disabled = true;
+      reportPeriodSelect.innerHTML = '<option value="">Cargando períodos…</option>';
+      reportPeriodSelect.disabled = true;
       generateReportButton.disabled = true;
       reportPreview.classList.remove("is-visible");
       reportPdfLink.classList.remove("is-visible");
-      setReportStatus("Cargando semanas con primera revisión…");
+      setReportStatus("Cargando períodos con primera revisión…");
 
       try {
-        const [weeksResult, yearsResult, quartersResult] = await Promise.all([
-          reportRequest("listarSemanas"),
-          reportRequest("listarAnios"),
-          reportRequest("listarTrimestres")
-        ]);
-        const weeks = weeksResult.semanas || [];
-        const years = yearsResult.anios || [];
-        const quarters = quartersResult.trimestres || [];
-        reportYearSelect.innerHTML = "";
-        reportYearSelect.append(new Option("Todos los años", allYearsReportValue));
-        years.forEach(year => reportYearSelect.append(new Option(year, year)));
-        reportYearSelect.value = years[0] || allYearsReportValue;
-        reportYearSelect.disabled = false;
-        reportWeekSelect.innerHTML = "";
+        const result = await reportRequest("listarPeriodos");
+        reportPeriods = result.periodos || [];
+        reportPeriodSelect.innerHTML = "";
 
-        if (!weeks.length) {
-          reportWeekSelect.innerHTML = '<option value="">No hay semanas con primera revisión</option>';
+        if (!reportPeriods.length) {
+          reportPeriodSelect.innerHTML = '<option value="">No hay registros con primera revisión</option>';
           setReportStatus("Todavía no hay registros con primera revisión para generar reporte.");
           return;
         }
 
-        reportWeekSelect.append(new Option("Selecciona una semana…", ""));
-        const weekGroup = document.createElement("optgroup");
-        weekGroup.label = "Semanas";
-        weeks.forEach(week => weekGroup.append(new Option(week, week)));
-        reportWeekSelect.append(weekGroup);
-        const quarterGroup = document.createElement("optgroup");
-        quarterGroup.label = "Trimestres";
-        quarters.forEach(quarter => quarterGroup.append(new Option(quarter.label, quarter.value)));
-        reportWeekSelect.append(quarterGroup);
-        reportWeekSelect.append(new Option("Todo el año", allYearReportValue));
-        reportWeekSelect.disabled = false;
-        setReportStatus(`${weeks.length} semana${weeks.length === 1 ? "" : "s"}, ${quarters.length} trimestre${quarters.length === 1 ? "" : "s"} y año disponibles.`);
+        reportPeriodSelect.append(new Option("Selecciona un período…", ""));
+        reportPeriods.forEach(period => {
+          const option = new Option(reportPeriodText(period), period.value);
+          option.className = ["report-period-year", "report-period-quarter", "report-period-week"][period.nivel] || "";
+          option.disabled = !period.value;
+          reportPeriodSelect.append(option);
+        });
+        reportPeriodSelect.disabled = false;
+        setReportStatus("Selecciona un año, un trimestre o una semana.");
       } catch (error) {
-        reportWeekSelect.innerHTML = '<option value="">Error al cargar</option>';
+        reportPeriodSelect.innerHTML = '<option value="">Error al cargar</option>';
         setReportStatus(error.message, "error");
       }
     }
 
-    async function loadReportRows(week) {
+    async function loadReportRows() {
       reportPreview.classList.remove("is-visible");
       reportPdfLink.classList.remove("is-visible");
       generateReportButton.disabled = true;
 
-      if (!week) {
+      const period = selectedReportPeriod();
+      if (!period) {
         setReportStatus("Selecciona un período.");
         return;
       }
 
-      const year = reportYearSelect.value;
-      setReportStatus(week === allYearReportValue ? "Cargando registros del año…" : week === allTrimesterReportValue ? "Cargando registros del trimestre…" : "Cargando registros de la semana…");
+      setReportStatus(["Cargando registros del año…", "Cargando registros del trimestre…", "Cargando registros de la semana…"][period.nivel] || "Cargando registros…");
 
       try {
-        const result = await reportRequest("obtenerFilas", { semana: week, anio: year });
+        const result = await reportRequest("obtenerFilas", { periodo: period.value, etiqueta: period.etiqueta });
+        if (selectedReportPeriod() !== period) return;
         renderReportPreview(result.filas || []);
       } catch (error) {
         setReportStatus(error.message, "error");
@@ -2096,7 +2106,7 @@ const dateInput = document.querySelector("#log-date");
       }
 
       reportPreviewBody.innerHTML = rows.map(row => `
-        <tr>${config.cells(row).map(value => `<td>${escapeHtml(value || "N/A")}</td>`).join("")}</tr>
+        <tr>${config.cells(row).map((value, index) => `<td${config.wide.includes(index) ? ' class="report-cell-wide"' : ""}>${escapeHtml(value || "N/A")}</td>`).join("")}</tr>
       `).join("");
 
       reportPreviewCount.textContent = config.count(rows.length);
@@ -2105,25 +2115,18 @@ const dateInput = document.querySelector("#log-date");
       setReportStatus("Listo para generar el PDF.", "ok");
     }
 
-    reportWeekSelect.addEventListener("change", event => {
-      loadReportRows(event.target.value);
-    });
-
-    reportYearSelect.addEventListener("change", () => {
-      if (reportWeekSelect.value) loadReportRows(reportWeekSelect.value);
-    });
+    reportPeriodSelect.addEventListener("change", loadReportRows);
 
     generateReportButton.addEventListener("click", async () => {
-      const week = reportWeekSelect.value;
-      const year = reportYearSelect.value;
-      if (!week) return;
+      const period = selectedReportPeriod();
+      if (!period) return;
 
       generateReportButton.disabled = true;
       reportPdfLink.classList.remove("is-visible");
       setReportStatus("Generando PDF…");
 
       try {
-        const result = await reportRequest("generarPdf", { semana: week, anio: year });
+        const result = await reportRequest("generarPdf", { periodo: period.value, etiqueta: period.etiqueta });
         if (reportPdfLink.href.startsWith("blob:")) URL.revokeObjectURL(reportPdfLink.href);
         reportPdfLink.href = result.html
           ? URL.createObjectURL(new Blob([result.html], { type: "text/html;charset=utf-8" }))

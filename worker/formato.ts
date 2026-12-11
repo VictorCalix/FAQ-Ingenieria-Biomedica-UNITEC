@@ -4,7 +4,6 @@
 
 const DIA_MS = 86_400_000;
 const ZONA_HORARIA = "America/Tegucigalpa";
-export const PRIMERA_SEMANA_POR_DEFECTO = "2026-07-20";
 
 export function limpiar(value: unknown, max: number): string {
   return String(value ?? "").trim().slice(0, max);
@@ -98,38 +97,78 @@ function inicioDeSemana(date: Date): Date {
   return new Date(date.getTime() + offset * DIA_MS);
 }
 
-export interface Semana {
-  value: string;
+/** Lunes (YYYY-MM-DD) de la semana de una fecha ISO. */
+export function lunesDe(fecha: string): string | null {
+  const date = parseIsoDate(fecha);
+  return date ? toIsoDate(inicioDeSemana(date)) : null;
+}
+
+/** Suma días a una fecha ISO (YYYY-MM-DD). */
+export function sumarDias(fecha: string, dias: number): string {
+  const date = parseIsoDate(fecha);
+  return date ? toIsoDate(new Date(date.getTime() + dias * DIA_MS)) : fecha;
+}
+
+/** Días entre dos fechas ISO (hasta - desde). */
+export function diasEntre(desde: string, hasta: string): number {
+  const a = parseIsoDate(desde);
+  const b = parseIsoDate(hasta);
+  return a && b ? Math.round((b.getTime() - a.getTime()) / DIA_MS) : NaN;
+}
+
+/** Fecha de hoy en Honduras, YYYY-MM-DD. */
+export function hoyHondurasIso(): string {
+  const [dia, mes, anio] = hoyHonduras().split("/");
+  return `${anio}-${mes}-${dia}`;
+}
+
+// ------------------------------------------------------------- Trimestres
+
+/** Semanas de clase de cada trimestre académico. */
+export const SEMANAS_POR_TRIMESTRE = 10;
+
+/**
+ * Inicio de cada trimestre: "2026-Q3=2026-07-20, 2026-Q4=2026-10-12".
+ * Cada trimestre dura SEMANAS_POR_TRIMESTRE semanas desde el lunes de esa fecha;
+ * lo que quede entre un trimestre y otro son vacaciones.
+ */
+export const TRIMESTRES_POR_DEFECTO = "2026-Q3=2026-07-20, 2026-Q4=2026-10-12";
+
+export interface Trimestre {
+  anio: string;
+  numero: number;
+  /** Lunes de la Semana 1. */
   inicio: string;
+  /** Domingo de la última semana. */
   fin: string;
 }
 
-export function semanaDeFecha(fecha: string, primeraSemana: string): Semana | null {
-  const date = parseIsoDate(fecha);
-  const primera = parseIsoDate(primeraSemana) || parseIsoDate(PRIMERA_SEMANA_POR_DEFECTO);
-  if (!date || !primera) return null;
-
-  const inicioPrimera = inicioDeSemana(primera);
-  const inicio = inicioDeSemana(date);
-  const fin = new Date(inicio.getTime() + 6 * DIA_MS);
-  const numero = Math.round((inicio.getTime() - inicioPrimera.getTime()) / (7 * DIA_MS)) + 1;
-  if (numero < 1) return null;
-
-  return {
-    value: `Semana ${numero} (${formatUtcDate(inicio)} - ${formatUtcDate(fin)})`,
-    inicio: toIsoDate(inicio),
-    fin: toIsoDate(fin),
-  };
+export function leerTrimestres(texto: string | undefined): Trimestre[] {
+  const trimestres: Trimestre[] = [];
+  for (const parte of String(texto || TRIMESTRES_POR_DEFECTO).split(/[,;\n]/)) {
+    const match = /^\s*(\d{4})-Q([1-4])\s*=\s*(\d{4}-\d{2}-\d{2})\s*$/i.exec(parte);
+    const inicio = match ? lunesDe(match[3]) : null;
+    if (!match || !inicio) continue;
+    trimestres.push({
+      anio: match[1],
+      numero: Number(match[2]),
+      inicio,
+      fin: sumarDias(inicio, SEMANAS_POR_TRIMESTRE * 7 - 1),
+    });
+  }
+  return trimestres.sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 
-/** "Semana 4 (10/08/2026 - 16/08/2026)" → rango ISO de esa semana. */
-export function rangoDeSemana(etiqueta: string): { desde: string; hasta: string } | null {
-  const match = /^Semana \d+ \((\d{2})\/(\d{2})\/(\d{4}) - (\d{2})\/(\d{2})\/(\d{4})\)$/.exec(String(etiqueta || ""));
-  if (!match) return null;
-  return {
-    desde: `${match[3]}-${match[2]}-${match[1]}`,
-    hasta: `${match[6]}-${match[5]}-${match[4]}`,
-  };
+/** Trimestre y número de semana (1-10) de una fecha, o null si cae en vacaciones. */
+export function ubicarEnTrimestre(fecha: string, trimestres: Trimestre[]): { trimestre: Trimestre; semana: number } | null {
+  const trimestre = trimestres.find(item => fecha >= item.inicio && fecha <= item.fin);
+  if (!trimestre) return null;
+  return { trimestre, semana: Math.floor(diasEntre(trimestre.inicio, fecha) / 7) + 1 };
+}
+
+/** "dd/MM" de una fecha ISO. */
+export function fechaCorta(fecha: string): string {
+  return formatFecha(fecha).slice(0, 5);
 }
 
 // --------------------------------------------------------------- Incidentes
@@ -182,6 +221,79 @@ function isProblemAnswer(label: string, value: string): boolean {
     return answer === "no" || answer.startsWith("no funcion");
   }
   return false;
+}
+
+// ------------------------------------------------------ Notas de revisión
+
+/** Notas de revisión que equivalen a "no hay novedad". */
+const SIN_NOVEDAD = /^(n\/?a|ningun[oa]s?|sin observaci[oó]n(es)?|sin novedad(es)?|sin comentarios|no aplica|en orden|todo en orden|todo bien|ok|-+)\.?$/i;
+const CAMPO_CLASIFICACION = /^clasificaci[oó]n:\s*(.*)$/i;
+const CAMPO_OBSERVACIONES = /^observaciones?:\s*(.*)$/i;
+
+export interface NotaRevision {
+  /** Equipo, "General / Laboratorio", "Insumos" u "Observación general". */
+  titulo: string;
+  clasificacion: string;
+  texto: string;
+}
+
+/**
+ * Separa las observaciones de una revisión en bloques "Título:" + su nota.
+ * Acepta los formatos guardados hasta ahora:
+ *   "Equipo:\nClasificación: Falla de usuario\nObservaciones: texto"
+ *   "General:\nObservaciones: texto"
+ *   "Observación general:\ntexto\n\nEquipo:\ntexto" (formulario actual)
+ */
+export function leerNotasRevision(value: unknown): NotaRevision[] {
+  const bloques: { titulo: string; lineas: string[] }[] = [];
+  let actual: { titulo: string; lineas: string[] } | null = null;
+
+  for (const raw of String(value ?? "").replace(/^'/, "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const header = /^(.+?):$/.exec(line);
+    if (header && !/^(clasificaci[oó]n|observaciones?)$/i.test(header[1])) {
+      actual = { titulo: header[1].trim(), lineas: [] };
+      bloques.push(actual);
+      continue;
+    }
+    if (!actual) {
+      actual = { titulo: "General", lineas: [] };
+      bloques.push(actual);
+    }
+    actual.lineas.push(line);
+  }
+
+  return bloques.map(({ titulo, lineas }) => {
+    let clasificacion = "";
+    const texto: string[] = [];
+    for (const line of lineas) {
+      const clas = CAMPO_CLASIFICACION.exec(line);
+      const obs = CAMPO_OBSERVACIONES.exec(line);
+      if (clas) clasificacion = clas[1].trim();
+      else if (obs) texto.push(obs[1].trim());
+      else texto.push(line);
+    }
+    return { titulo, clasificacion, texto: texto.filter(Boolean).join("\n") };
+  });
+}
+
+export function esObservacionGeneral(nota: NotaRevision): boolean {
+  return /^observaci[oó]n general$/i.test(nota.titulo);
+}
+
+/** La nota dice algo más que "Sin novedad" / "Sin observaciones". */
+export function tieneNovedad(nota: NotaRevision): boolean {
+  const clasificacion = nota.clasificacion && !/^sin novedad/i.test(nota.clasificacion);
+  const texto = nota.texto && !SIN_NOVEDAD.test(nota.texto.trim());
+  return Boolean(clasificacion || texto);
+}
+
+/** "Falla de usuario: el cable no estaba", sin las partes vacías. */
+export function textoNota(nota: NotaRevision): string {
+  const clasificacion = nota.clasificacion && !/^sin novedad/i.test(nota.clasificacion) ? nota.clasificacion : "";
+  const texto = nota.texto && !SIN_NOVEDAD.test(nota.texto.trim()) ? nota.texto : "";
+  return [clasificacion, texto].filter(Boolean).join(": ");
 }
 
 export function extractAdditionalObservations(value: unknown): string {

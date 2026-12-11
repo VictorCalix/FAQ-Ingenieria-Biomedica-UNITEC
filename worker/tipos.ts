@@ -35,8 +35,8 @@ export interface ExecutionContext {
 export interface Env {
   ASSETS: AssetFetcher;
   DB: D1Database;
-  /** Fecha (YYYY-MM-DD) dentro de la Semana 1 del periodo activo. */
-  BITACORA_PRIMERA_SEMANA_FECHA?: string;
+  /** Inicio de cada trimestre (10 semanas): "2026-Q3=2026-07-20, 2026-Q4=2026-10-12". */
+  BITACORA_TRIMESTRES?: string;
   /** Números de cuenta o TH separados por coma que no pueden enviar sugerencias. */
   SUGERENCIAS_BLACKLIST_CUENTAS?: string;
   BITACORA_REVISION_PASSWORD_HASH?: string;

@@ -124,7 +124,7 @@ Rutas actuales:
   los registró).
 - `POST /api/bitacora`: guardar uso.
 - `POST /api/sugerencia`: guardar sugerencia.
-- `POST /api/bitacora/reporte`: semanas, años, trimestres, filas y PDF.
+- `POST /api/bitacora/reporte`: períodos (año → trimestre → semana, según `BITACORA_TRIMESTRES`), filas y PDF. Con `tipo: "incidentes"` devuelve una fila por problema: lo reportado por el estudiante y las notas de 1ª/2ª revisión con novedad (los registros marcados "Reporte inválido" no cuentan).
 - `POST /api/bitacora/revision`: pendientes, historial, revisiones y
   observaciones generales.
 
