@@ -215,7 +215,8 @@ async function listarTrimestres(env: Env): Promise<Json[]> {
   return [...trimestres.values()].sort((a, b) => String(a.value).localeCompare(String(b.value)));
 }
 
-async function obtenerFilas(env: Env, semana: string, anio: string): Promise<FilaReporte[]> {
+/** Registros con primera revisión dentro del período elegido (semana, trimestre o año). */
+async function consultarPeriodo(env: Env, semana: string, anio: string): Promise<FilaBitacora[]> {
   const where = ["rev1_marca_temporal IS NOT NULL"];
   const params: string[] = [];
 
@@ -244,8 +245,11 @@ async function obtenerFilas(env: Env, semana: string, anio: string): Promise<Fil
     WHERE ${where.join(" AND ")}
     ORDER BY fecha, hora_inicio, marca_temporal
   `).bind(...params).all<FilaBitacora>();
+  return results;
+}
 
-  return results.map(row => ({
+async function obtenerFilas(env: Env, semana: string, anio: string): Promise<FilaReporte[]> {
+  return (await consultarPeriodo(env, semana, anio)).map(row => ({
     marcaTemporal: formatMarcaTemporal(row.marca_temporal),
     nombre: row.nombre,
     fecha: formatFecha(row.fecha),
@@ -257,6 +261,107 @@ async function obtenerFilas(env: Env, semana: string, anio: string): Promise<Fil
     insumos: row.insumos,
     observaciones: row.observaciones,
   }));
+}
+
+interface FilaIncidente {
+  fecha: string;
+  horaInicio: string;
+  horaFin: string;
+  equipo: string;
+  problema: string;
+  nombre: string;
+  correo: string;
+}
+
+/**
+ * Una fila por problema reportado (no por uso): respuestas de "Detalles del uso"
+ * que indican falla, daño, faltante, etc., y el hallazgo o incidente descrito.
+ */
+async function obtenerIncidentes(env: Env, semana: string, anio: string): Promise<FilaIncidente[]> {
+  const filas: FilaIncidente[] = [];
+  for (const row of await consultarPeriodo(env, semana, anio)) {
+    const equipos = separarEquipos(row.equipo);
+    for (const problema of extractEquipmentProblems(row.observaciones)) {
+      // El hallazgo general no pertenece a un equipo; si la reserva tuvo uno solo, es de ese.
+      const equipo = problema.equipment || (equipos.length === 1 ? equipos[0] : "General");
+      filas.push({
+        fecha: formatFecha(row.fecha),
+        horaInicio: row.hora_inicio,
+        horaFin: row.hora_fin,
+        equipo,
+        problema: problema.text,
+        nombre: row.nombre,
+        correo: row.correo,
+      });
+    }
+  }
+  return filas;
+}
+
+function construirIncidentesHtml(etiqueta: string, filas: FilaIncidente[]): string {
+  const porEquipo = new Map<string, number>();
+  for (const fila of filas) porEquipo.set(fila.equipo, (porEquipo.get(fila.equipo) || 0) + 1);
+  const resumen = [...porEquipo]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"))
+    .map(([equipo, total]) => `<tr><td>${escapeHtml(equipo)}</td><td>${total}</td></tr>`)
+    .join("");
+
+  const rows = filas.map(fila => `
+    <tr>
+      <td>${escapeHtml(fila.fecha)}</td>
+      <td>${escapeHtml(`${fila.horaInicio} a ${fila.horaFin}`)}</td>
+      <td>${escapeHtml(fila.equipo)}</td>
+      <td>${escapeHtml(fila.problema)}</td>
+      <td>${escapeHtml(fila.nombre)}</td>
+      <td>${escapeHtml(fila.correo)}</td>
+    </tr>`).join("");
+
+  return `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Reporte de incidentes ${escapeHtml(etiqueta)}</title>
+  <style>
+    @page { size: letter landscape; margin: 12mm; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #13243b; margin: 26px; }
+    h1 { color: #173b72; font-size: 22px; margin: 0 0 6px; }
+    h2 { color: #173b72; font-size: 14px; margin: 22px 0 8px; }
+    .meta { color: #687789; font-size: 11px; margin-bottom: 18px; }
+    .toolbar { margin-bottom: 18px; }
+    .toolbar button { background: #173b72; color: #fff; border: 0; border-radius: 6px; padding: 10px 16px; font-size: 14px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 10px; }
+    table.resumen { width: auto; min-width: 360px; }
+    th, td { border: 1px solid #d8e1e3; padding: 6px; text-align: left; vertical-align: top; white-space: pre-line; }
+    th { background: #fdecec; color: #8a1f1f; font-size: 8px; text-transform: uppercase; }
+    tr { break-inside: avoid; }
+    @media print { body { margin: 0; } .toolbar { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button></div>
+  <h1>Reporte de Incidentes</h1>
+  <div class="meta">${escapeHtml(etiqueta)} · ${filas.length} incidente${filas.length === 1 ? "" : "s"} en registros con primera revisión · Generado ${escapeHtml(hoyHonduras())}</div>
+  <h2>Incidentes por equipo</h2>
+  <table class="resumen">
+    <thead><tr><th>Equipo</th><th>Incidentes</th></tr></thead>
+    <tbody>${resumen}</tbody>
+  </table>
+  <h2>Detalle</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Horario</th>
+        <th>Equipo</th>
+        <th>Problema</th>
+        <th>Responsable</th>
+        <th>Correo institucional</th>
+      </tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+</body>
+</html>`;
 }
 
 function etiquetaReporte(semana: string, anio: string): string {
@@ -334,8 +439,19 @@ export async function accionReporte(body: Json, env: Env): Promise<Json> {
   const action = String(body.action || "");
   const semana = String(body.semana || "");
   const anio = String(body.anio || "");
+  const incidentes = body.tipo === "incidentes";
   if (!ACCIONES_REPORTE.has(action)) throw new ErrorDeUsuario("Acción de reporte inválida.");
   await verificarContrasena(String(body.password || "").trim(), env);
+
+  if (incidentes && action === "obtenerFilas") {
+    return { ok: true, filas: await obtenerIncidentes(env, semana, anio) };
+  }
+  if (incidentes && action === "generarPdf") {
+    if (!semana) throw new ErrorDeUsuario("Selecciona un periodo.");
+    const filas = await obtenerIncidentes(env, semana, anio);
+    if (!filas.length) throw new ErrorDeUsuario("No hay incidentes reportados en ese periodo.");
+    return { ok: true, result: "ok", totalFilas: filas.length, html: construirIncidentesHtml(etiquetaReporte(semana, anio), filas) };
+  }
 
   switch (action) {
     case "listarSemanas":

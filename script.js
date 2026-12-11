@@ -86,9 +86,12 @@ const list = document.querySelector("#resource-list");
 const empty = document.querySelector("#empty-state");
 const faqSearchInput = document.querySelector("#faq-search-input");
 const faqEmpty = document.querySelector("#faq-empty");
+const faqCategoryButtons = [...document.querySelectorAll(".faq-category")];
+let activeFaqCategory = "todas";
 const faqItems = [...document.querySelectorAll(".questions details")].map(item => ({
   element: item,
-  text: item.textContent
+  text: item.textContent,
+  categories: (item.dataset.category || "").split(/\s+/).filter(Boolean)
 }));
 
 repositoryEquipment.forEach(item => {
@@ -277,7 +280,8 @@ function filterFaqItems() {
   let matches = 0;
 
   faqItems.forEach(item => {
-    const visible = matchesFaqQuery(item.text, query);
+    const inCategory = activeFaqCategory === "todas" || item.categories.includes(activeFaqCategory);
+    const visible = inCategory && matchesFaqQuery(item.text, query);
     item.element.hidden = !visible;
     if (visible) matches++;
   });
@@ -340,6 +344,11 @@ document.querySelectorAll(".custom-select").forEach(select => {
 });
 document.addEventListener("click", () => document.querySelectorAll(".custom-select.open").forEach(closeSelect));
 faqSearchInput.addEventListener("input", filterFaqItems);
+faqCategoryButtons.forEach(button => button.addEventListener("click", () => {
+  activeFaqCategory = button.dataset.category;
+  faqCategoryButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
+  filterFaqItems();
+}));
 render();
 
 let active;
@@ -356,6 +365,7 @@ function normalizePhoneInput(input) {
     .slice(0, 9);
 }
 document.querySelector("#open-repository").addEventListener("click", () => openModal("#repository"));
+document.querySelectorAll("[data-open-repository]").forEach(button => button.addEventListener("click", () => openModal("#repository")));
 document.querySelector("#open-suggestion").addEventListener("click", () => openModal("#suggestion"));
 document.querySelectorAll("[data-close]").forEach(button => button.addEventListener("click", closeModal));
 document.querySelectorAll(".overlay").forEach(overlay => overlay.addEventListener("click", event => { if (event.target === overlay) closeModal(); }));

@@ -392,6 +392,18 @@
       display: none;
     }
 
+    .revision-tag.revision-incidents-button {
+      color: #a3262a;
+      border-color: rgba(163, 38, 42, 0.35);
+      background: #fdf1f1;
+    }
+
+    .revision-tag.revision-incidents-button:hover,
+    .revision-tag.revision-incidents-button:focus-visible {
+      background: #a3262a;
+      color: #fff;
+    }
+
     body:not(.revision-view) #revision-page {
       display: none;
     }
@@ -881,6 +893,7 @@
         </div>
         <div class="revision-head-actions">
           <button class="revision-tag revision-report-button" id="open-report-modal" type="button" hidden>Generar reporte</button>
+          <button class="revision-tag revision-report-button revision-incidents-button" id="open-incidents-modal" type="button" hidden>Incidentes</button>
           <span class="revision-tag" id="revision-count">Cargando…</span>
         </div>
       </div>
@@ -1050,7 +1063,7 @@
     <section class="panel report-panel" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <button class="close" id="close-report-modal" type="button" aria-label="Cerrar">×</button>
       <h2 id="report-title">Reporte de bitácora</h2>
-      <p class="intro">Selecciona una semana, un trimestre o un año a partir de las fechas de registros con primera revisión.</p>
+      <p class="intro" id="report-intro">Selecciona una semana, un trimestre o un año a partir de las fechas de registros con primera revisión.</p>
 
       <div class="report-controls">
         <label>
@@ -1072,19 +1085,7 @@
         <span class="report-preview-count" id="report-preview-count"></span>
         <div class="report-table-wrap">
           <table class="report-table">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Fecha</th>
-                <th>Correo</th>
-                <th>Hora de inicio</th>
-                <th>Hora de fin</th>
-                <th>Equipo</th>
-                <th>Accesorios</th>
-                <th>Insumos</th>
-                <th>Observaciones</th>
-              </tr>
-            </thead>
+            <thead id="report-preview-head"></thead>
             <tbody id="report-preview-body"></tbody>
           </table>
         </div>
@@ -1191,12 +1192,44 @@ const dateInput = document.querySelector("#log-date");
     });
 
     const openReportButton = document.querySelector("#open-report-modal");
-    openReportButton.addEventListener("click", () => {
+    const openIncidentsButton = document.querySelector("#open-incidents-modal");
+    const reportPreviewHead = document.querySelector("#report-preview-head");
+    // "uso": un registro por fila. "incidentes": un problema reportado por fila.
+    const reportModes = {
+      uso: {
+        title: "Reporte de bitácora",
+        intro: "Selecciona una semana, un trimestre o un año a partir de las fechas de registros con primera revisión.",
+        columns: ["Nombre", "Fecha", "Correo", "Hora de inicio", "Hora de fin", "Equipo", "Accesorios", "Insumos", "Observaciones"],
+        cells: row => [row.nombre, row.fecha, row.correo, row.horaInicio, row.horaFin, row.equipo, row.accesorios, row.insumos, row.observaciones],
+        empty: "No hay registros con primera revisión para ese período.",
+        count: total => `${total} registro${total === 1 ? "" : "s"} con primera revisión`
+      },
+      incidentes: {
+        title: "Reporte de incidentes",
+        intro: "Solo los problemas reportados (fallas, daños, faltantes, alarmas y hallazgos) en registros con primera revisión, uno por fila.",
+        columns: ["Fecha", "Horario", "Equipo", "Problema", "Responsable", "Correo"],
+        cells: row => [row.fecha, `${row.horaInicio || "N/A"} a ${row.horaFin || "N/A"}`, row.equipo, row.problema, row.nombre, row.correo],
+        empty: "No hay incidentes reportados en ese período.",
+        count: total => `${total} incidente${total === 1 ? "" : "s"}`
+      }
+    };
+    let reportMode = "uso";
+
+    function openReportModal(mode) {
       if (!revisionPassword) return;
+      reportMode = mode;
+      const config = reportModes[mode];
+      document.querySelector("#report-title").textContent = config.title;
+      document.querySelector("#report-intro").textContent = config.intro;
+      reportPreviewHead.innerHTML = `<tr>${config.columns.map(column => `<th>${escapeHtml(column)}</th>`).join("")}</tr>`;
+      reportPreviewBody.innerHTML = "";
       reportModal.hidden = false;
       document.body.classList.add("modal-open");
       loadReportWeeks();
-    });
+    }
+
+    openReportButton.addEventListener("click", () => openReportModal("uso"));
+    openIncidentsButton.addEventListener("click", () => openReportModal("incidentes"));
     document.querySelector("#close-report-modal").addEventListener("click", closeReportModal);
     reportModal.addEventListener("click", event => {
       if (event.target === reportModal) closeReportModal();
@@ -1237,7 +1270,7 @@ const dateInput = document.querySelector("#log-date");
       const response = await fetch("/api/bitacora/reporte", {
         method: "POST",
         headers: { "content-type": "application/json; charset=utf-8" },
-        body: JSON.stringify({ action, password: revisionPassword, ...data })
+        body: JSON.stringify({ action, password: revisionPassword, tipo: reportMode, ...data })
       });
       const result = await response.json().catch(() => null);
 
@@ -1271,6 +1304,7 @@ const dateInput = document.querySelector("#log-date");
       revisionAccess.hidden = true;
       revisionProtected.hidden = false;
       openReportButton.hidden = false;
+      openIncidentsButton.hidden = false;
     }
 
     function lockRevisionView(message = "Acceso restringido.") {
@@ -1278,6 +1312,7 @@ const dateInput = document.querySelector("#log-date");
       revisionAccess.hidden = false;
       revisionProtected.hidden = true;
       openReportButton.hidden = true;
+      openIncidentsButton.hidden = true;
       if (!reportModal.hidden) closeReportModal();
       revisionCount.textContent = "Restringido";
       revisionAccessStatus.textContent = message;
@@ -2052,28 +2087,19 @@ const dateInput = document.querySelector("#log-date");
     }
 
     function renderReportPreview(rows) {
+      const config = reportModes[reportMode];
       reportPreviewBody.innerHTML = "";
 
       if (!rows.length) {
-        setReportStatus("No hay registros con primera revisión para ese período.");
+        setReportStatus(config.empty);
         return;
       }
 
       reportPreviewBody.innerHTML = rows.map(row => `
-        <tr>
-          <td>${escapeHtml(row.nombre || "N/A")}</td>
-          <td>${escapeHtml(row.fecha || "N/A")}</td>
-          <td>${escapeHtml(row.correo || "N/A")}</td>
-          <td>${escapeHtml(row.horaInicio || "N/A")}</td>
-          <td>${escapeHtml(row.horaFin || "N/A")}</td>
-          <td>${escapeHtml(row.equipo || "N/A")}</td>
-          <td>${escapeHtml(row.accesorios || "N/A")}</td>
-          <td>${escapeHtml(row.insumos || "N/A")}</td>
-          <td>${escapeHtml(row.observaciones || "N/A")}</td>
-        </tr>
+        <tr>${config.cells(row).map(value => `<td>${escapeHtml(value || "N/A")}</td>`).join("")}</tr>
       `).join("");
 
-      reportPreviewCount.textContent = `${rows.length} registro${rows.length === 1 ? "" : "s"} con primera revisión`;
+      reportPreviewCount.textContent = config.count(rows.length);
       reportPreview.classList.add("is-visible");
       generateReportButton.disabled = false;
       setReportStatus("Listo para generar el PDF.", "ok");
@@ -2103,7 +2129,7 @@ const dateInput = document.querySelector("#log-date");
           ? URL.createObjectURL(new Blob([result.html], { type: "text/html;charset=utf-8" }))
           : result.url;
         reportPdfLink.classList.add("is-visible");
-        setReportStatus(`Reporte listo (${result.totalFilas} registro${result.totalFilas === 1 ? "" : "s"}). Ábrelo y usa "Imprimir / Guardar como PDF".`, "ok");
+        setReportStatus(`Reporte listo (${reportModes[reportMode].count(result.totalFilas)}). Ábrelo y usa "Imprimir / Guardar como PDF".`, "ok");
       } catch (error) {
         setReportStatus(error.message, "error");
       } finally {
